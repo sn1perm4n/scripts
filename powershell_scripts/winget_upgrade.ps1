@@ -4,6 +4,7 @@
 # If you want to upgrade everything, you can run "winget upgrade --all"
 # Available commands: https://learn.microsoft.com/en-us/windows/package-manager/winget/upgrade
 # winget pin add --id <APP_ID> - Disables version checking for said app (useful if you need to avoid upgrading specific applications)
+# winget pin add --id <APP_ID> --version <VERSION>.* - Restricts updates to a specific major/minor branch (e.g., 7.6.*) while ignoring newer feature releases
 # winget pin remove --id <APP_ID> - Removes a pinned app from winget
 # winget pin list - Shows the current pinned app list
 

@@ -43,6 +43,11 @@ if ($Help) {
 	exit 0
 }
 
+# Resolve -SaveResults against the current PowerShell location, since the .NET file methods used below resolve relative paths against the process working directory instead
+if ($SaveResults) {
+	$SaveResults = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SaveResults)
+}
+
 # Validate -SaveResults path if specified
 if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent

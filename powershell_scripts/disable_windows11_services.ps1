@@ -52,14 +52,14 @@ if ($Help) {
 # -Preview and -Restore are mutually exclusive
 if ($Preview -and $Restore) {
 	Write-Host ""
-	Write-Error "-Preview and -Restore are mutually exclusive."
+	Write-Error "$ScriptName`: -Preview and -Restore are mutually exclusive."
 	exit 1
 }
 
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -69,7 +69,7 @@ foreach ($savePath in @($Backup, $SaveResults)) {
 		$saveDir = Split-Path $savePath -Parent
 		if ($saveDir -and -not (Test-Path $saveDir)) {
 			Write-Host ""
-			Write-Error "The directory for save path does not exist: '$saveDir'"
+			Write-Error "$ScriptName`: The directory for save path does not exist: '$saveDir'"
 			exit 1
 		}
 	}
@@ -78,7 +78,7 @@ foreach ($savePath in @($Backup, $SaveResults)) {
 # -Restore requires the backup file to already exist, since it's read from rather than written to
 if ($Restore -and -not (Test-Path $Restore)) {
 	Write-Host ""
-	Write-Error "-Restore file not found: '$Restore'"
+	Write-Error "$ScriptName`: -Restore file not found: '$Restore'"
 	exit 1
 }
 

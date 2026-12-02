@@ -34,7 +34,7 @@ if ($Help) {
 
 if ($Disable -and $Enable) {
 	Write-Host ""
-	Write-Error "-Disable and -Enable cannot be used together."
+	Write-Error "$ScriptName`: -Disable and -Enable cannot be used together."
 	exit 1
 }
 
@@ -46,7 +46,7 @@ $adapters = Get-PnpDevice | Where-Object {
 
 if (-not $adapters) {
 	Write-Host ""
-	Write-Error "No VirtualBox Host-Only Ethernet Adapters found. Is VirtualBox installed?"
+	Write-Error "$ScriptName`: No VirtualBox Host-Only Ethernet Adapters found. Is VirtualBox installed?"
 	exit 1
 }
 

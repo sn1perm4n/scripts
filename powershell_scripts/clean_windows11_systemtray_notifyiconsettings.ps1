@@ -53,7 +53,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -62,7 +62,7 @@ if ($SaveResults) {
 if ($PSBoundParameters.ContainsKey('Backup')) {
 	if (-not $Backup) {
 		Write-Host ""
-		Write-Error "-Backup requires a file path (i.e. -Backup `"C:\Backups\NotifyIconSettings.reg`")."
+		Write-Error "$ScriptName`: -Backup requires a file path (i.e. -Backup `"C:\Backups\NotifyIconSettings.reg`")."
 		exit 1
 	}
 
@@ -70,13 +70,13 @@ if ($PSBoundParameters.ContainsKey('Backup')) {
 
 	if (Test-Path -LiteralPath $Backup -PathType Container) {
 		Write-Host ""
-		Write-Error "-Backup must be a file path, not a folder: '$Backup'"
+		Write-Error "$ScriptName`: -Backup must be a file path, not a folder: '$Backup'"
 		exit 1
 	}
 
 	if (-not (Test-Path -LiteralPath (Split-Path $Backup -Parent) -PathType Container)) {
 		Write-Host ""
-		Write-Error "The directory for -Backup does not exist: '$(Split-Path $Backup -Parent)'"
+		Write-Error "$ScriptName`: The directory for -Backup does not exist: '$(Split-Path $Backup -Parent)'"
 		exit 1
 	}
 }
@@ -85,7 +85,7 @@ if ($PSBoundParameters.ContainsKey('Backup')) {
 # can still block on the delete confirmation prompt with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $DeleteAll -or -not $SaveResults)) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -DeleteAll and -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -DeleteAll and -SaveResults."
 	exit 1
 }
 

@@ -75,7 +75,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path -LiteralPath $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -84,7 +84,7 @@ if ($SaveResults) {
 # all of these this script can still block on interactive prompts with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $Path -or -not $SearchString -or -not $PSBoundParameters.ContainsKey('ReplaceString') -or -not $SaveResults -or -not ($Backup -or $Preview))) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -Path, -SearchString, -ReplaceString, -SaveResults, and one of -Backup or -Preview."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -Path, -SearchString, -ReplaceString, -SaveResults, and one of -Backup or -Preview."
 	exit 1
 }
 
@@ -118,7 +118,7 @@ if (-not $SearchString) {
 # An empty search string would match between every character and corrupt every file it touches
 if (-not $SearchString) {
 	Write-Host ""
-	Write-Error "The search string cannot be empty."
+	Write-Error "$ScriptName`: The search string cannot be empty."
 	exit 1
 }
 

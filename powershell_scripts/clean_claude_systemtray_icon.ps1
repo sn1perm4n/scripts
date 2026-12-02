@@ -40,7 +40,7 @@ $registryPath = "HKCU:\Control Panel\NotifyIconSettings"
 
 if (-not (Test-Path $registryPath)) {
 	Write-Host ""
-	Write-Error "Registry path not found: $registryPath"
+	Write-Error "$ScriptName`: Registry path not found: $registryPath"
 	exit 1
 }
 

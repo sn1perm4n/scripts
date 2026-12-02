@@ -16,7 +16,7 @@ $svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 
 if (-not $svc) {
 	Write-Host ""
-	Write-Error "Service '$serviceName' not found."
+	Write-Error "$ScriptName`: Service '$serviceName' not found."
 	exit 1
 }
 

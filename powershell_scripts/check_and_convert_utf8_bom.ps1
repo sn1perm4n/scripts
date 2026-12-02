@@ -58,7 +58,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -66,21 +66,21 @@ if ($SaveResults) {
 # -Preview is mutually exclusive with -ConvertAll, -Failures, and -Successes
 if ($Preview -and ($ConvertAll -or $Failures -or $Successes)) {
 	Write-Host ""
-	Write-Error "-Preview is mutually exclusive with -ConvertAll, -Failures, and -Successes."
+	Write-Error "$ScriptName`: -Preview is mutually exclusive with -ConvertAll, -Failures, and -Successes."
 	exit 1
 }
 
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
 # -NoConsoleOutput also requires one of -ConvertAll, -Failures, -Preview, or -Successes, since these are the only modes guaranteed not to hit an interactive prompt
 if ($NoConsoleOutput -and -not ($ConvertAll -or $Failures -or $Preview -or $Successes)) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -ConvertAll, -Failures, -Preview, or -Successes."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -ConvertAll, -Failures, -Preview, or -Successes."
 	exit 1
 }
 
@@ -92,7 +92,7 @@ if (-not $Path) {
 # Validate path exists
 if (-not (Test-Path $Path)) {
 	Write-Host ""
-	Write-Error "Path not found: $Path"
+	Write-Error "$ScriptName`: Path not found: $Path"
 	exit 1
 }
 

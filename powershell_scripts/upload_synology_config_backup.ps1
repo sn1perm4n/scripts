@@ -89,7 +89,7 @@ if ($TestCompatibility) {
 # Require -Backup
 if (-not $Backup) {
 	Write-Host ""
-	Write-Error "-Backup <PATH> is required. Please specify the path to the local folder containing the Synology backup file."
+	Write-Error "$ScriptName`: -Backup <PATH> is required. Please specify the path to the local folder containing the Synology backup file."
 	exit 1
 }
 
@@ -109,7 +109,7 @@ if ($Interactive -and $NoConsoleOutput) {
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -123,7 +123,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -131,7 +131,7 @@ if ($SaveResults) {
 # Validate -Backup path
 if (-not (Test-Path $Backup)) {
 	Write-Host ""
-	Write-Error "The directory for -Backup does not exist: '$Backup'"
+	Write-Error "$ScriptName`: The directory for -Backup does not exist: '$Backup'"
 	exit 1
 }
 
@@ -174,7 +174,7 @@ $OutputLines = @()
 $localFile = Get-ChildItem -Path $localFolder -Filter "Synology_*" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 if (-not $localFile) {
-	if (-not $NoConsoleOutput) { Write-Error "No file found matching Synology_* in '$localFolder'" }
+	if (-not $NoConsoleOutput) { Write-Error "$ScriptName`: No file found matching Synology_* in '$localFolder'" }
 	$OutputLines += "Error: No file found matching Synology_* in '$localFolder'"
 	if ($SaveResults) {
 		while ($OutputLines.Count -gt 0 -and $OutputLines[-1] -eq '') {

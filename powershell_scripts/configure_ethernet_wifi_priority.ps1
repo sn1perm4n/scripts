@@ -66,7 +66,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -74,20 +74,20 @@ if ($SaveResults) {
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
 # -EthernetMetric and -WifiMetric must be valid interface metrics (1-9999), and Ethernet must be lower than Wi-Fi, since the purpose of this script is to give Ethernet priority
 if ($EthernetMetric -lt 1 -or $EthernetMetric -gt 9999 -or $WifiMetric -lt 1 -or $WifiMetric -gt 9999) {
 	Write-Host ""
-	Write-Error "-EthernetMetric and -WifiMetric must be between 1 and 9999."
+	Write-Error "$ScriptName`: -EthernetMetric and -WifiMetric must be between 1 and 9999."
 	exit 1
 }
 
 if ($EthernetMetric -ge $WifiMetric) {
 	Write-Host ""
-	Write-Error "-EthernetMetric ($EthernetMetric) must be lower than -WifiMetric ($WifiMetric), since a lower metric means higher priority."
+	Write-Error "$ScriptName`: -EthernetMetric ($EthernetMetric) must be lower than -WifiMetric ($WifiMetric), since a lower metric means higher priority."
 	exit 1
 }
 

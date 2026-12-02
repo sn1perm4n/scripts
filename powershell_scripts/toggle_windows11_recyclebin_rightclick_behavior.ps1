@@ -39,7 +39,7 @@ if ($Help) {
 # -Windows10 and -Windows11 are mutually exclusive
 if ($Windows10 -and $Windows11) {
 	Write-Host ""
-	Write-Error "-Windows10 and -Windows11 are mutually exclusive."
+	Write-Error "$ScriptName`: -Windows10 and -Windows11 are mutually exclusive."
 	exit 1
 }
 

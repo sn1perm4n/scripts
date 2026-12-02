@@ -28,7 +28,7 @@ if (Test-Path -Path $programdataNvidiaappInstallerFolder -PathType Container) {
 	}
 	catch {
 		Write-Host ""
-		Write-Error "Failed to delete '$programdataNvidiaappInstallerFolder': $($_.Exception.Message)"
+		Write-Error "$ScriptName`: Failed to delete '$programdataNvidiaappInstallerFolder': $($_.Exception.Message)"
 	}
 }
 else {
@@ -48,7 +48,7 @@ if (Test-Path -Path $programdataNvidiaappInstaller2Folder -PathType Container) {
 	}
 	catch {
 		Write-Host ""
-		Write-Error "Failed to delete '$programdataNvidiaappInstaller2Folder': $($_.Exception.Message)"
+		Write-Error "$ScriptName`: Failed to delete '$programdataNvidiaappInstaller2Folder': $($_.Exception.Message)"
 	}
 }
 else {

@@ -35,7 +35,7 @@ $regPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 # -Enable and -Disable are mutually exclusive
 if ($Enable -and $Disable) {
 	Write-Host ""
-	Write-Error "-Enable and -Disable are mutually exclusive."
+	Write-Error "$ScriptName`: -Enable and -Disable are mutually exclusive."
 	exit 1
 }
 

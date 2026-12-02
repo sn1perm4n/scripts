@@ -98,13 +98,13 @@ if ($Hostname -and $HostFile) {
 # would have no visible context if console output were suppressed.
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
 if ($NoConsoleOutput -and $Interactive) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput cannot be used with -Interactive."
+	Write-Error "$ScriptName`: -NoConsoleOutput cannot be used with -Interactive."
 	exit 1
 }
 
@@ -118,7 +118,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -138,7 +138,7 @@ if ($SaveResults -and -not (Test-Path $SaveResults)) {
 if ($HostFile) {
 	if (-not (Test-Path $HostFile)) {
 		Write-Host ""
-		Write-Error "The host file does not exist: '$HostFile'"
+		Write-Error "$ScriptName`: The host file does not exist: '$HostFile'"
 		exit 1
 	}
 }

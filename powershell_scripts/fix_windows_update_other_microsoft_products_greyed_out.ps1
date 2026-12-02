@@ -57,7 +57,7 @@ $targets = @(
 # -DeleteAll and -Preview are mutually exclusive
 if ($DeleteAll -and $Preview) {
 	Write-Host ""
-	Write-Error "-DeleteAll and -Preview are mutually exclusive."
+	Write-Error "$ScriptName`: -DeleteAll and -Preview are mutually exclusive."
 	exit 1
 }
 
@@ -65,7 +65,7 @@ if ($DeleteAll -and $Preview) {
 if ($PSBoundParameters.ContainsKey('Backup')) {
 	if (-not $Backup) {
 		Write-Host ""
-		Write-Error "-Backup requires a file path (i.e. -Backup `"C:\Backups\WindowsUpdatePolicy.reg`")."
+		Write-Error "$ScriptName`: -Backup requires a file path (i.e. -Backup `"C:\Backups\WindowsUpdatePolicy.reg`")."
 		exit 1
 	}
 
@@ -73,13 +73,13 @@ if ($PSBoundParameters.ContainsKey('Backup')) {
 
 	if (Test-Path -LiteralPath $Backup -PathType Container) {
 		Write-Host ""
-		Write-Error "-Backup must be a file path, not a folder: '$Backup'"
+		Write-Error "$ScriptName`: -Backup must be a file path, not a folder: '$Backup'"
 		exit 1
 	}
 
 	if (-not (Test-Path -LiteralPath (Split-Path $Backup -Parent) -PathType Container)) {
 		Write-Host ""
-		Write-Error "The directory for -Backup does not exist: '$(Split-Path $Backup -Parent)'"
+		Write-Error "$ScriptName`: The directory for -Backup does not exist: '$(Split-Path $Backup -Parent)'"
 		exit 1
 	}
 }

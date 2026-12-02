@@ -46,14 +46,14 @@ if ($Help) {
 # -KB is required
 if (-not $KB) {
 	Write-Host ""
-	Write-Error "-KB is required."
+	Write-Error "$ScriptName`: -KB is required."
 	exit 1
 }
 
 # -KB must be in the format KBxxxxxxx
 if ($KB -notmatch '^KB\d+$') {
 	Write-Host ""
-	Write-Error "-KB must be in the format 'KBxxxxxxx' (i.e. 'KB5007651')."
+	Write-Error "$ScriptName`: -KB must be in the format 'KBxxxxxxx' (i.e. 'KB5007651')."
 	exit 1
 }
 
@@ -61,14 +61,14 @@ if ($KB -notmatch '^KB\d+$') {
 $actionCount = @($Hide, $Preview, $Show) | Where-Object { $_ } | Measure-Object | Select-Object -ExpandProperty Count
 if ($actionCount -ne 1) {
 	Write-Host ""
-	Write-Error "Exactly one of -Hide, -Preview, or -Show is required."
+	Write-Error "$ScriptName`: Exactly one of -Hide, -Preview, or -Show is required."
 	exit 1
 }
 
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -77,7 +77,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 

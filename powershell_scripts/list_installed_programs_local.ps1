@@ -64,7 +64,7 @@ if ($Columns) {
 	$invalidColumns = $Columns | Where-Object { $validColumns -notcontains $_ }
 	if ($invalidColumns) {
 		Write-Host ""
-		Write-Error "Invalid -Columns value(s): $($invalidColumns -join ', '). Valid options are: $($validColumns -join ', ')"
+		Write-Error "$ScriptName`: Invalid -Columns value(s): $($invalidColumns -join ', '). Valid options are: $($validColumns -join ', ')"
 		exit 1
 	}
 }
@@ -79,7 +79,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -88,7 +88,7 @@ if ($SaveResults) {
 # and running the (potentially slow, side-effect-prone) Win32_Product query for no output at all is wasteful
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -171,7 +171,7 @@ try {
 }
 catch {
 	Write-Host ""
-	Write-Error "An error occurred while querying installed programs: $($_.Exception.Message)"
+	Write-Error "$ScriptName`: An error occurred while querying installed programs: $($_.Exception.Message)"
 	exit 1
 }
 

@@ -37,7 +37,7 @@ if ($Help) {
 # -Center and -Left are mutually exclusive
 if ($Center -and $Left) {
 	Write-Host ""
-	Write-Error "-Center and -Left are mutually exclusive."
+	Write-Error "$ScriptName`: -Center and -Left are mutually exclusive."
 	exit 1
 }
 

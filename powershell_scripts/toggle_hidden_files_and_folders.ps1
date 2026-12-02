@@ -35,7 +35,7 @@ $registryPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanc
 # -Hide and -Show are mutually exclusive
 if ($Hide -and $Show) {
 	Write-Host ""
-	Write-Error "-Hide and -Show are mutually exclusive."
+	Write-Error "$ScriptName`: -Hide and -Show are mutually exclusive."
 	exit 1
 }
 

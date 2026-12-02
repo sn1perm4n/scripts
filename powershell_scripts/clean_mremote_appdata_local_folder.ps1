@@ -53,7 +53,7 @@ else { "folders" }
 	}
 	catch {
 		Write-Host ""
-		Write-Error "An error occurred while trying to delete items in '$appdataLocalMremotengFolder': $($_.Exception.Message)"
+		Write-Error "$ScriptName`: An error occurred while trying to delete items in '$appdataLocalMremotengFolder': $($_.Exception.Message)"
 		exit 1
 	}
 }

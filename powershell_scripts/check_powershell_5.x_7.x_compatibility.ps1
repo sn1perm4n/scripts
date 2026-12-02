@@ -58,7 +58,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -73,14 +73,14 @@ if ($Successes -and $Failures) {
 # -Filenames already prints only script names, so -CompactOutput has nothing to simplify
 if ($Filenames -and $CompactOutput) {
 	Write-Host ""
-	Write-Error "-Filenames and -CompactOutput cannot be used together."
+	Write-Error "$ScriptName`: -Filenames and -CompactOutput cannot be used together."
 	exit 1
 }
 
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 

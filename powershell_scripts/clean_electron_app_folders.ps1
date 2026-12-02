@@ -51,7 +51,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -60,7 +60,7 @@ if ($SaveResults) {
 # can still block on an interactive prompt with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $DeleteAll -or -not $SaveResults)) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -DeleteAll and -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -DeleteAll and -SaveResults."
 	exit 1
 }
 

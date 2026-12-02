@@ -56,7 +56,7 @@ if ($Help) {
 # those this script can still block on an interactive prompt with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not ($Force -or $Preview) -or -not $SaveResults)) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults, and one of -Force or -Preview."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults, and one of -Force or -Preview."
 	exit 1
 }
 
@@ -76,7 +76,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 
@@ -140,7 +140,7 @@ if ($firefoxProcess) {
 		}
 		else {
 			Write-Host ""
-			Write-Error "Backup aborted: Please re-run the script and select 'Y' to close Firefox, or close Firefox manually before running again."
+			Write-Error "$ScriptName`: Backup aborted: Please re-run the script and select 'Y' to close Firefox, or close Firefox manually before running again."
 			exit 1
 		}
 	}

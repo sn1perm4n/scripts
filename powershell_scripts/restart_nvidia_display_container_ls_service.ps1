@@ -15,7 +15,7 @@ $svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
 
 if (-not $svc) {
 	Write-Host ""
-	Write-Error "Service '$serviceName' not found. Is the Nvidia driver installed?"
+	Write-Error "$ScriptName`: Service '$serviceName' not found. Is the Nvidia driver installed?"
 	exit 1
 }
 

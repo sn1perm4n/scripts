@@ -45,7 +45,7 @@ else { "$totalFreedMB MB" }
 	}
 	catch {
 		Write-Host ""
-		Write-Error "An error occurred while trying to delete items in '$appleComputerInstallerCacheFolder': $($_.Exception.Message)"
+		Write-Error "$ScriptName`: An error occurred while trying to delete items in '$appleComputerInstallerCacheFolder': $($_.Exception.Message)"
 		exit 1
 	}
 }

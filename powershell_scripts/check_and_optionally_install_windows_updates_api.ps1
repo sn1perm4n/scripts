@@ -47,7 +47,7 @@ if ($Help) {
 # -CheckOnly and -InstallAll are mutually exclusive
 if ($CheckOnly -and $InstallAll) {
 	Write-Host ""
-	Write-Error "-CheckOnly and -InstallAll are mutually exclusive."
+	Write-Error "$ScriptName`: -CheckOnly and -InstallAll are mutually exclusive."
 	exit 1
 }
 
@@ -60,14 +60,14 @@ if ($Restart -and $CheckOnly) {
 # -NoConsoleOutput requires -CheckOnly or -InstallAll, since without one of them the interactive install confirmation prompt would hang with no visible prompt
 if ($NoConsoleOutput -and -not ($CheckOnly -or $InstallAll)) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -CheckOnly or -InstallAll."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -CheckOnly or -InstallAll."
 	exit 1
 }
 
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -76,7 +76,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 

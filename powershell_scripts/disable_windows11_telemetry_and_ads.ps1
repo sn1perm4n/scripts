@@ -54,21 +54,21 @@ if ($Help) {
 # -NoConsoleOutput requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
 # -Preview and -Restore are mutually exclusive, since -Preview changes nothing while -Restore reverses earlier changes
 if ($Preview -and $Restore) {
 	Write-Host ""
-	Write-Error "-Preview and -Restore are mutually exclusive."
+	Write-Error "$ScriptName`: -Preview and -Restore are mutually exclusive."
 	exit 1
 }
 
 # -Restore requires the backup file to already exist, since it's read from rather than written to
 if ($Restore -and -not (Test-Path -LiteralPath $Restore)) {
 	Write-Host ""
-	Write-Error "-Restore file not found: '$Restore'"
+	Write-Error "$ScriptName`: -Restore file not found: '$Restore'"
 	exit 1
 }
 
@@ -81,7 +81,7 @@ if ($Exclude) {
 	$unknownSections = @($excludedSections | Where-Object { $validSections -notcontains $_ })
 	if ($unknownSections.Count -gt 0) {
 		Write-Host ""
-		Write-Error "Unknown section name(s) for -Exclude: $($unknownSections -join ', '). Valid names: $($validSections -join ', ')"
+		Write-Error "$ScriptName`: Unknown section name(s) for -Exclude: $($unknownSections -join ', '). Valid names: $($validSections -join ', ')"
 		exit 1
 	}
 }
@@ -92,7 +92,7 @@ foreach ($savePath in @($Backup, $SaveResults)) {
 		$saveDir = Split-Path $savePath -Parent
 		if ($saveDir -and -not (Test-Path $saveDir)) {
 			Write-Host ""
-			Write-Error "The directory for save path does not exist: '$saveDir'"
+			Write-Error "$ScriptName`: The directory for save path does not exist: '$saveDir'"
 			exit 1
 		}
 	}
@@ -238,7 +238,7 @@ if ($Backup) {
 	catch {
 		# A failed backup stops the run before anything is changed (unconditional console error, like flag validation), since continuing without the requested safety net would defeat its purpose
 		Write-Host ""
-		Write-Error "Could not save backup to '$Backup': $($_.Exception.Message)"
+		Write-Error "$ScriptName`: Could not save backup to '$Backup': $($_.Exception.Message)"
 		exit 1
 	}
 }

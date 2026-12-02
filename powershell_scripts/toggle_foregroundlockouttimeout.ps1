@@ -43,7 +43,7 @@ $defaultValue = 0x30d40
 # -Default and -Disable are mutually exclusive
 if ($Default -and $Disable) {
 	Write-Host ""
-	Write-Error "-Default and -Disable are mutually exclusive."
+	Write-Error "$ScriptName`: -Default and -Disable are mutually exclusive."
 	exit 1
 }
 

@@ -43,21 +43,21 @@ if ($Help) {
 # -Preview requires -Size, since it reports what a specific change would do rather than just current status
 if ($Preview -and -not $Size) {
 	Write-Host ""
-	Write-Error "-Preview requires -Size."
+	Write-Error "$ScriptName`: -Preview requires -Size."
 	exit 1
 }
 
 # -NoConsoleOutput requires -Size, since without it the script falls into interactive mode, which needs the console
 if ($NoConsoleOutput -and -not $Size) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -Size."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -Size."
 	exit 1
 }
 
 # -NoConsoleOutput also requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -66,7 +66,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -146,7 +146,7 @@ if (-not $Size) {
 	$parsedNumber = 0
 	if (-not [int]::TryParse($selection, [ref]$parsedNumber) -or $parsedNumber -lt 1 -or $parsedNumber -gt $validSizes.Count) {
 		Write-Host ""
-		Write-Error "'$selection' is not a valid selection."
+		Write-Error "$ScriptName`: '$selection' is not a valid selection."
 		exit 1
 	}
 

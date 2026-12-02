@@ -55,7 +55,7 @@ if ($Help) {
 # all of these this script can still block on an interactive prompt with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $Path -or -not $Text -or -not $SaveResults -or -not ($Backup -or $Preview))) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -Path, -Text, -SaveResults, and one of -Backup or -Preview."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -Path, -Text, -SaveResults, and one of -Backup or -Preview."
 	exit 1
 }
 
@@ -69,7 +69,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -86,7 +86,7 @@ if (-not $Path) {
 
 if (-not (Test-Path $Path)) {
 	Write-Host ""
-	Write-Error "Path not found: $Path"
+	Write-Error "$ScriptName`: Path not found: $Path"
 	exit 1
 }
 

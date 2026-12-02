@@ -17,7 +17,7 @@ else { $null }
 
 if (-not $installerPath) {
 	Write-Host ""
-	Write-Error "Mozilla Maintenance Service installer not found. Is Firefox installed?"
+	Write-Error "$ScriptName`: Mozilla Maintenance Service installer not found. Is Firefox installed?"
 	exit 1
 }
 
@@ -35,7 +35,7 @@ try {
 }
 catch {
 	Write-Host ""
-	Write-Error "Failed to run installer: $($_.Exception.Message)"
+	Write-Error "$ScriptName`: Failed to run installer: $($_.Exception.Message)"
 	exit 1
 }
 

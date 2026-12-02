@@ -70,35 +70,35 @@ if ($Help) {
 # -Preview requires -Policy, since it reports what a specific change would do rather than just current status
 if ($Preview -and -not $Policy) {
 	Write-Host ""
-	Write-Error "-Preview requires -Policy."
+	Write-Error "$ScriptName`: -Preview requires -Policy."
 	exit 1
 }
 
 # -Hostname and -HostFile are mutually exclusive, since they're two different ways of specifying the same thing
 if ($Hostname -and $HostFile) {
 	Write-Host ""
-	Write-Error "-Hostname and -HostFile are mutually exclusive."
+	Write-Error "$ScriptName`: -Hostname and -HostFile are mutually exclusive."
 	exit 1
 }
 
 # -HostFile requires the file to already exist, since it's read from rather than written to
 if ($HostFile -and -not (Test-Path $HostFile)) {
 	Write-Host ""
-	Write-Error "-HostFile not found: '$HostFile'"
+	Write-Error "$ScriptName`: -HostFile not found: '$HostFile'"
 	exit 1
 }
 
 # -NoConsoleOutput requires -Policy, since without it the script falls into interactive mode, which needs the console
 if ($NoConsoleOutput -and -not $Policy) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -Policy."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -Policy."
 	exit 1
 }
 
 # -NoConsoleOutput also requires -SaveResults, since without it there's nowhere to record results
 if ($NoConsoleOutput -and -not $SaveResults) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -SaveResults."
 	exit 1
 }
 
@@ -107,7 +107,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -140,7 +140,7 @@ if ($Interactive) {
 	$remoteCredential = Get-Credential -Message "Enter credentials for remote ExecutionPolicy management"
 	if (-not $remoteCredential) {
 		Write-Host ""
-		Write-Error "No credentials were entered."
+		Write-Error "$ScriptName`: No credentials were entered."
 		exit 1
 	}
 	$credParam = @{ Credential = $remoteCredential }
@@ -167,7 +167,7 @@ if (-not $Policy) {
 	$parsedNumber = 0
 	if (-not [int]::TryParse($selection, [ref]$parsedNumber) -or $parsedNumber -lt 1 -or $parsedNumber -gt $validPolicies.Count) {
 		Write-Host ""
-		Write-Error "'$selection' is not a valid selection."
+		Write-Error "$ScriptName`: '$selection' is not a valid selection."
 		exit 1
 	}
 

@@ -64,7 +64,7 @@ if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
 		Write-Host ""
-		Write-Error "The directory for -SaveResults does not exist: '$saveDir'"
+		Write-Error "$ScriptName`: The directory for -SaveResults does not exist: '$saveDir'"
 		exit 1
 	}
 }
@@ -73,7 +73,7 @@ if ($SaveResults) {
 # -SearchString this script can still block on interactive prompts with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $Path -or -not $SearchString -or -not $SaveResults)) {
 	Write-Host ""
-	Write-Error "-NoConsoleOutput requires -Path, -SearchString, and -SaveResults."
+	Write-Error "$ScriptName`: -NoConsoleOutput requires -Path, -SearchString, and -SaveResults."
 	exit 1
 }
 
@@ -108,7 +108,7 @@ if (-not $SearchString) {
 
 if (-not $SearchString) {
 	Write-Host ""
-	Write-Error "No search string was provided."
+	Write-Error "$ScriptName`: No search string was provided."
 	exit 1
 }
 

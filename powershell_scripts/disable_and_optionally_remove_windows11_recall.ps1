@@ -1,7 +1,7 @@
 ﻿# GitHub repository (Reed Waller): https://github.com/sn1perm4n/scripts/tree/main/powershell_scripts
 # This script disables Windows Recall in Windows 11
 
-# NOTE: -RemoveFeature goes further than the policy-level disable by also disabling the Recall optional feature through DISM. It requires a restart and only applies on Copilot+ PCs where Recall is present. Run Dism /Online /Enable-Feature /FeatureName:"Recall" to reverse it.
+# NOTE: -Remove goes further than the policy-level disable by also removing the Recall optional feature through DISM. It requires a restart and only applies on Copilot+ PCs where Recall is present. Run DISM /Online /Enable-Feature /FeatureName:"Recall" to reverse it.
 
 # NOTE2: The script checks the current Recall state first and only changes what is needed, so running it again after Recall is already disabled makes no changes. "Disabled" here means DisableAIDataAnalysis is 1 and AllowRecallEnablement is 0 under HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI.
 
@@ -9,7 +9,7 @@
 #     -Backup <PATH>:      Export the WindowsAI policy key to a .reg file before making changes (nothing is exported if the key does not exist yet or no changes are needed)
 #     -NoConsoleOutput:    Suppress console output (requires -SaveResults)
 #     -Preview:            Report the current Recall state and what would change without making any changes
-#     -RemoveFeature:      Also disable the Recall optional feature through DISM, which goes further than the policy-level disable (requires a restart and only applies on Copilot+ PCs where Recall is present)
+#     -Remove:             Also remove the Recall optional feature through DISM, which goes further than the policy-level disable (requires a restart and only applies on Copilot+ PCs where Recall is present)
 #     -SaveResults <PATH>: Save results to a text file (overwrites if file exists, with a hostname header identifying the machine the script was run from)
 #     -Help / -?:          Display this help message
 
@@ -20,7 +20,7 @@ param (
 	[string]$Backup,
 	[switch]$NoConsoleOutput,
 	[switch]$Preview,
-	[switch]$RemoveFeature,
+	[switch]$Remove,
 	[string]$SaveResults,
 	[switch]$Help
 )
@@ -30,12 +30,12 @@ $ScriptName = Split-Path $PSCommandPath -Leaf
 
 # Handle -Help immediately
 if ($Help) {
-	Write-Host "`nUsage:`n    .\$ScriptName [-Backup <PATH>] [-NoConsoleOutput] [-Preview] [-RemoveFeature] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
+	Write-Host "`nUsage:`n    .\$ScriptName [-Backup <PATH>] [-NoConsoleOutput] [-Preview] [-Remove] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
 	Write-Host "`nOptional flags:" -ForegroundColor Cyan
 	Write-Host "  -Backup <PATH>       Export the WindowsAI policy key to a .reg file before making changes (nothing is exported if the key does not exist yet or no changes are needed)" -ForegroundColor Cyan
 	Write-Host "  -NoConsoleOutput     Suppress console output (requires -SaveResults)" -ForegroundColor Cyan
 	Write-Host "  -Preview             Report the current Recall state and what would change without making any changes" -ForegroundColor Cyan
-	Write-Host "  -RemoveFeature       Also disable the Recall optional feature through DISM, which goes further than the policy-level disable (requires a restart and only applies on Copilot+ PCs where Recall is present)" -ForegroundColor Cyan
+	Write-Host "  -Remove              Also remove the Recall optional feature through DISM, which goes further than the policy-level disable (requires a restart and only applies on Copilot+ PCs where Recall is present)" -ForegroundColor Cyan
 	Write-Host "  -SaveResults <PATH>  Save results to a text file (overwrites if file exists, with a hostname header identifying the machine the script was run from)" -ForegroundColor Cyan
 	Write-Host "  -Help                Display this help message" -ForegroundColor Cyan
 	Write-Host ""
@@ -101,7 +101,7 @@ try {
 	$currentAllowRecallEnablement = (Get-ItemProperty -Path $recallPath -Name "AllowRecallEnablement" -ErrorAction SilentlyContinue).AllowRecallEnablement
 
 	if ($currentDisableAIDataAnalysis -eq 1 -and $currentAllowRecallEnablement -eq 0) {
-		$statusLine = "Windows Recall is already disabled."
+		$statusLine = "Recall policy: Already set to disabled."
 		if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Green }
 		if ($SaveResults) { $FileOutputLines += $statusLine }
 		if ($Backup -and -not $Preview) {
@@ -112,7 +112,7 @@ try {
 	}
 	elseif ($Preview) {
 		$wouldChange = $true
-		$statusLine = "Windows Recall would be disabled (DisableAIDataAnalysis would be set to 1 and AllowRecallEnablement to 0)."
+		$statusLine = "Recall policy: Would be set to disabled (DisableAIDataAnalysis=1, AllowRecallEnablement=0)."
 		if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Yellow }
 		if ($SaveResults) { $FileOutputLines += $statusLine }
 	}
@@ -142,7 +142,7 @@ try {
 		New-ItemProperty -Path $recallPath -Name "DisableAIDataAnalysis" -Type DWord -Value 1 -Force | Out-Null
 		New-ItemProperty -Path $recallPath -Name "AllowRecallEnablement" -Type DWord -Value 0 -Force | Out-Null
 		$changesMade = $true
-		$statusLine = "Windows Recall disabled."
+		$statusLine = "Recall policy: Set to disabled."
 		if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Green }
 		if ($SaveResults) { $FileOutputLines += $statusLine }
 	}
@@ -158,7 +158,7 @@ catch {
 }
 
 # OPTIONAL: Remove the Recall optional feature entirely (goes further than the policy-level disable above)
-if ($RemoveFeature) {
+if ($Remove) {
 	try {
 		# Check the feature state first, since the feature only exists on Copilot+ PCs where Recall is present
 		$recallFeature = $null
@@ -172,32 +172,40 @@ if ($RemoveFeature) {
 
 		if (-not $recallFeature) {
 			$featureDetail = if ($featureQueryMessage) { " ($featureQueryMessage)" } else { "" }
-			$statusLine = "The Recall optional feature was not found on this system$featureDetail, so there is nothing to remove."
+			$statusLine = "Recall optional feature: Not found on this system$featureDetail, so there is nothing to remove."
 			if (-not $NoConsoleOutput) { Write-Host $statusLine }
 		}
-		elseif ($recallFeature.State -in 'Disabled', 'DisabledWithPayloadRemoved') {
-			$statusLine = "The Recall optional feature is already disabled."
+		elseif ($recallFeature.State -eq 'DisabledWithPayloadRemoved') {
+			$statusLine = "Recall optional feature: Already removed."
 			if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Green }
 		}
 		elseif ($recallFeature.State -eq 'DisablePending') {
-			$statusLine = "The Recall optional feature is already pending removal. A reboot is required."
+			$statusLine = "Recall optional feature: Already pending removal. A reboot is required."
 			if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Green }
 		}
 		elseif ($Preview) {
 			$wouldChange = $true
-			$statusLine = "The Recall optional feature would be disabled through DISM."
+			$statusLine = "Recall optional feature: Would be removed through DISM."
 			if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Yellow }
 		}
 		else {
+			# /Remove also removes the feature payload (without it the feature only becomes Disabled), and DISM's own output is shown so a long removal does not look frozen
+			if (-not $NoConsoleOutput) {
+				Write-Host "Removing the Recall optional feature through DISM, this may take a few minutes..." -ForegroundColor Cyan
+				DISM /Online /Disable-Feature /FeatureName:"Recall" /Remove /NoRestart
+			}
+			else {
+				DISM /Online /Disable-Feature /FeatureName:"Recall" /Remove /NoRestart | Out-Null
+			}
+
 			# DISM returns 3010 when the change succeeded but a restart is required
-			Dism /Online /Disable-Feature /FeatureName:"Recall" /NoRestart | Out-Null
 			if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010) {
 				$changesMade = $true
-				$statusLine = "The Recall optional feature disabled."
+				$statusLine = "Recall optional feature: Removed."
 				if (-not $NoConsoleOutput) { Write-Host $statusLine -ForegroundColor Green }
 			}
 			else {
-				$statusLine = "DISM failed to disable the Recall optional feature (exit code $LASTEXITCODE)."
+				$statusLine = "Recall optional feature: DISM failed to remove it (exit code $LASTEXITCODE)."
 				if (-not $NoConsoleOutput) {
 					Write-Host ""
 					Write-Warning $statusLine

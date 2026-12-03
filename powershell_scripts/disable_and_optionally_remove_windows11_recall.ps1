@@ -1,7 +1,7 @@
 ﻿# GitHub repository (Reed Waller): https://github.com/sn1perm4n/scripts/tree/main/powershell_scripts
 # This script disables Windows Recall in Windows 11
 
-# IMPORTANT: Please read the DISM removal comment later in this script as it could directly impact you
+# NOTE: Please read the DISM removal comment later in this script as it could directly impact you
 
 #Requires -RunAsAdministrator
 
@@ -9,15 +9,30 @@
 $ScriptName = Split-Path $PSCommandPath -Leaf
 
 $hadErrors = $false
+$changesMade = $false
 
-Write-Host "`nDisabling Windows Recall..." -ForegroundColor Cyan
+Write-Host "`nChecking Windows Recall..." -ForegroundColor Cyan
 
 try {
 	$recallPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI'
-	New-Item -Path $recallPath -Force | Out-Null
-	New-ItemProperty -Path $recallPath -Name "DisableAIDataAnalysis" -Type DWord -Value 1 -Force | Out-Null
-	New-ItemProperty -Path $recallPath -Name "AllowRecallEnablement" -Type DWord -Value 0 -Force | Out-Null
-	Write-Host "Windows Recall disabled." -ForegroundColor Green
+
+	# Check the current policy values first so nothing is written if Recall is already disabled
+	$currentDisableAIDataAnalysis = (Get-ItemProperty -Path $recallPath -Name "DisableAIDataAnalysis" -ErrorAction SilentlyContinue).DisableAIDataAnalysis
+	$currentAllowRecallEnablement = (Get-ItemProperty -Path $recallPath -Name "AllowRecallEnablement" -ErrorAction SilentlyContinue).AllowRecallEnablement
+
+	if ($currentDisableAIDataAnalysis -eq 1 -and $currentAllowRecallEnablement -eq 0) {
+		Write-Host "Windows Recall is already disabled." -ForegroundColor Green
+	}
+	else {
+		# Only create the key if it is missing, so an existing key is left untouched
+		if (-not (Test-Path -Path $recallPath)) {
+			New-Item -Path $recallPath -Force | Out-Null
+		}
+		New-ItemProperty -Path $recallPath -Name "DisableAIDataAnalysis" -Type DWord -Value 1 -Force | Out-Null
+		New-ItemProperty -Path $recallPath -Name "AllowRecallEnablement" -Type DWord -Value 0 -Force | Out-Null
+		$changesMade = $true
+		Write-Host "Windows Recall disabled." -ForegroundColor Green
+	}
 }
 catch {
 	Write-Host ""
@@ -38,7 +53,12 @@ if ($hadErrors) {
 	exit 1
 }
 else {
-	Write-Host "`n$ScriptName`: [$env:COMPUTERNAME] Windows Recall disabled successfully. A reboot is required." -ForegroundColor Green
+	if ($changesMade) {
+		Write-Host "`n$ScriptName`: [$env:COMPUTERNAME] Windows Recall disabled successfully. A reboot is required." -ForegroundColor Green
+	}
+	else {
+		Write-Host "`n$ScriptName`: [$env:COMPUTERNAME] Windows Recall was already disabled, no changes were made." -ForegroundColor Green
+	}
 	exit 0
 }
 

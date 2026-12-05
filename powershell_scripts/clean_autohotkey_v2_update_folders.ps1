@@ -1,5 +1,5 @@
 ﻿# GitHub repository (Reed Waller): https://github.com/sn1perm4n/scripts/tree/main/powershell_scripts
-# This script deletes leftover versioned v2.X.Y folders left behind by AutoHotkey self-updates
+# This script deletes leftover versioned v2.x.x folders left behind by AutoHotkey self-updates
 
 # NOTE: This script requires elevation via #Requires -RunAsAdministrator, since Program Files folders require admin rights to modify
 
@@ -10,7 +10,7 @@
 # NOTE4: These leftover version folders are created each time AutoHotkey self-updates and serve no purpose once the "v2" folder itself reflects the current version
 
 # Optional flags:
-#     -DeleteAll:          Automatically delete all leftover v2.X.Y folders without prompting
+#     -DeleteAll:          Automatically delete all leftover v2.x.x folders without prompting
 #     -NoConsoleOutput:    Suppress console output (requires -DeleteAll and -SaveResults)
 #     -Preview:            Show what would be deleted without making any changes
 #     -SaveResults <PATH>: Save results to a text file (appends if file exists, with a hostname header identifying the machine the script was run from)
@@ -34,7 +34,7 @@ $ScriptName = Split-Path $PSCommandPath -Leaf
 if ($Help) {
 	Write-Host "`nUsage:`n    .\$ScriptName [-DeleteAll] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
 	Write-Host "`nOptional flags:" -ForegroundColor Cyan
-	Write-Host "  -DeleteAll           Automatically delete all leftover v2.X.Y folders without prompting" -ForegroundColor Cyan
+	Write-Host "  -DeleteAll           Automatically delete all leftover v2.x.x folders without prompting" -ForegroundColor Cyan
 	Write-Host "  -NoConsoleOutput     Suppress console output (requires -DeleteAll and -SaveResults)" -ForegroundColor Cyan
 	Write-Host "  -Preview             Show what would be deleted without making any changes" -ForegroundColor Cyan
 	Write-Host "  -SaveResults <PATH>  Save results to a text file (appends if file exists, with a hostname header identifying the machine the script was run from)" -ForegroundColor Cyan

@@ -2,8 +2,11 @@
 # This script deletes all folders and all files except the *.aiu file in:
 # C:\ProgramData\Patch My PC\Patch My PC Home Updater\updates
 
+# NOTE: If Patch My PC Home Updater is still running, the script asks whether to close it before deleting, since a running updater can keep files open in this folder; answering N skips the deletion, and -Force closes it without asking (with -NoConsoleOutput there is no way to ask, so the deletion is skipped unless -Force is specified)
+
 # Optional flags:
 #     -DeleteAll:          Automatically delete without prompting
+#     -Force:              Automatically close Patch My PC Home Updater without prompting if it is running
 #     -NoConsoleOutput:    Suppress console output (requires -SaveResults and -DeleteAll)
 #     -Preview:            Show what would be deleted without making any changes
 #     -SaveResults <PATH>: Save results to a text file (appends if file exists, with a hostname header identifying the machine the script was run from)
@@ -14,6 +17,7 @@
 [CmdletBinding(PositionalBinding=$false)]
 param (
 	[switch]$DeleteAll,
+	[switch]$Force,
 	[switch]$NoConsoleOutput,
 	[switch]$Preview,
 	[string]$SaveResults,
@@ -25,9 +29,10 @@ $ScriptName = Split-Path $PSCommandPath -Leaf
 
 # Handle -Help immediately
 if ($Help) {
-	Write-Host "`nUsage:`n    .\$ScriptName [-DeleteAll] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
+	Write-Host "`nUsage:`n    .\$ScriptName [-DeleteAll] [-Force] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
 	Write-Host "`nOptional flags:" -ForegroundColor Cyan
 	Write-Host "  -DeleteAll           Automatically delete without prompting" -ForegroundColor Cyan
+	Write-Host "  -Force               Automatically close Patch My PC Home Updater without prompting if it is running" -ForegroundColor Cyan
 	Write-Host "  -NoConsoleOutput     Suppress console output (requires -SaveResults and -DeleteAll)" -ForegroundColor Cyan
 	Write-Host "  -Preview             Show what would be deleted without making any changes" -ForegroundColor Cyan
 	Write-Host "  -SaveResults <PATH>  Save results to a text file (appends if file exists, with a hostname header identifying the machine the script was run from)" -ForegroundColor Cyan
@@ -44,7 +49,12 @@ if ($NoConsoleOutput -and (-not $SaveResults -or -not $DeleteAll)) {
 	exit 1
 }
 
-# Validate the save path if specified
+# Resolve -SaveResults against the current PowerShell location, since the .NET file methods used below resolve relative paths against the process working directory instead
+if ($SaveResults) {
+	$SaveResults = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SaveResults)
+}
+
+# Validate -SaveResults path if specified
 if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
@@ -66,9 +76,14 @@ if ($SaveResults -and -not (Test-Path $SaveResults)) {
 }
 
 $resultLines = @()
+$failedCount = 0
 
 # Specify the directory to process
 $programdataPatchmypcFolder = 'C:\ProgramData\Patch My PC\Patch My PC Home Updater\updates'
+
+# Patch My PC Home Updater is the app that uses this folder, so it is the one to close first if it is running
+$updaterProcessName = 'PatchMyPC-HomeUpdater'
+$updaterDisplayName = 'Patch My PC Home Updater'
 
 if (-not $NoConsoleOutput) { Write-Host "`nChecking '$programdataPatchmypcFolder'..." -ForegroundColor Cyan }
 
@@ -90,8 +105,8 @@ elseif (-not (Get-ChildItem -Path $programdataPatchmypcFolder -Force)) {
 	$resultLines += $summaryLine
 }
 else {
-	$files = @(Get-ChildItem -Path $programdataPatchmypcFolder -File)
-	$folders = @(Get-ChildItem -Path $programdataPatchmypcFolder -Directory)
+	$files = @(Get-ChildItem -Path $programdataPatchmypcFolder -File -Force)
+	$folders = @(Get-ChildItem -Path $programdataPatchmypcFolder -Directory -Force)
 
 	# Keep only the *.aiu file (the update-check metadata the program actually needs); everything else here is disposable installer/artifact content
 	$aiuFiles = @($files | Where-Object { $_.Extension -eq '.aiu' })
@@ -115,9 +130,17 @@ else {
 		$freeDisplay = if ($bytesToFree -ge 1GB) { "$freeGB GB" }
 		else { "$freeMB MB" }
 
+		# -Preview simulates answering Y (or using -Force), so it only reports that the updater would be closed and still shows everything that would be deleted
+		$runningNote = ''
+		$runningState = ''
+		if (@(Get-Process -Name $updaterProcessName -ErrorAction SilentlyContinue).Count -gt 0) {
+			$runningState = if ($Force) { 'would be closed first' } else { 'would prompt to close it first' }
+			$runningNote = "$updaterDisplayName is running ($runningState). "
+		}
+
 		# The console gets a readable multi-line breakdown; $summaryLine stays a single compact line for -SaveResults, matching every other script's one-line-per-log-entry convention
 		$keepLine = if ($latestAiuFile) { "Would keep: $($latestAiuFile.FullName)." } else { "No .aiu file found - nothing would be kept." }
-		$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] Preview complete. $keepLine Would delete $($filesToDelete.Count) file(s) and $($folders.Count) folder(s) ($freeDisplay). No changes were made."
+		$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] Preview complete. $keepLine Would delete $($filesToDelete.Count) file(s) and $($folders.Count) folder(s) ($freeDisplay). $($runningNote)No changes were made."
 
 		if (-not $NoConsoleOutput) {
 			# Name lists are capped at 3 with an "and N more" suffix, so this stays readable even when deleting hundreds or thousands of items
@@ -136,6 +159,7 @@ else {
 
 			Write-Host "`nPreview complete:" -ForegroundColor Yellow
 			Write-Host "  Keep:   $(if ($latestAiuFile) { $latestAiuFile.Name } else { '(no .aiu file found)' })" -ForegroundColor Yellow
+			if ($runningState) { Write-Host "  Note:   $updaterDisplayName is running ($runningState)" -ForegroundColor Yellow }
 			Write-Host "  Delete: $($filesToDelete.Count) file(s)$fileNamesPreview" -ForegroundColor Yellow
 			Write-Host "  Delete: $($folders.Count) folder(s)$folderNamesPreview" -ForegroundColor Yellow
 			Write-Host "  Total:  $freeDisplay" -ForegroundColor Yellow
@@ -175,59 +199,119 @@ else {
 			}
 		}
 
+		# Close the updater first if it is running, since a running updater can keep files open in this folder and block their deletion
+		if ($proceedWithDelete -and $totalToDelete -gt 0) {
+			$runningProcesses = @(Get-Process -Name $updaterProcessName -ErrorAction SilentlyContinue)
+			if ($runningProcesses.Count -gt 0) {
+				$skipReason = $null
+				if (-not $Force) {
+					if ($NoConsoleOutput) {
+						# There is no way to ask with console output suppressed, so the deletion is skipped instead of closing the updater
+						$skipReason = "still running, use -Force to close it automatically"
+					}
+					else {
+						$response = Read-Host "`n'$updaterDisplayName' is still running. Close it now? (Y/N)"
+						if ($response -notmatch '^[Yy]$') { $skipReason = "not closed" }
+					}
+				}
+
+				if (-not $skipReason) {
+					$runningProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
+					# Give Windows a moment to release the file handles of the closed process
+					Start-Sleep -Seconds 2
+					if (@(Get-Process -Name $updaterProcessName -ErrorAction SilentlyContinue).Count -gt 0) {
+						$skipReason = "could not be closed"
+						$failedCount++
+					}
+					else {
+						$closedLine = "Closed: $updaterDisplayName"
+						if (-not $NoConsoleOutput) { Write-Host "`n$closedLine" -ForegroundColor Yellow }
+						$resultLines += "$ScriptName`: [$env:COMPUTERNAME] $closedLine"
+					}
+				}
+
+				if ($skipReason) {
+					$proceedWithDelete = $false
+					$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] Deletion skipped: '$updaterDisplayName' ($skipReason)."
+					if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Yellow }
+					$resultLines += $summaryLine
+				}
+			}
+		}
+
 		if ($proceedWithDelete) {
 			if (-not $aiuFiles) {
-				Write-Host ""
-				Write-Warning "No .aiu file found in '$programdataPatchmypcFolder' - nothing will be kept."
+				$noAiuLine = "No .aiu file found in '$programdataPatchmypcFolder' - nothing will be kept."
+				if (-not $NoConsoleOutput) {
+					Write-Host ""
+					Write-Warning $noAiuLine
+				}
+				$resultLines += "$ScriptName`: [$env:COMPUTERNAME] $noAiuLine"
 			}
 			elseif (-not $NoConsoleOutput) {
 				Write-Host "`nKeeping file: $($latestAiuFile.FullName)" -ForegroundColor Green
 			}
 
-			try {
-				$totalBytesFreed = 0
-				$deletedFilesCount = 0
-				$deletedFoldersCount = 0
+			$totalBytesFreed = 0
+			$deletedFilesCount = 0
+			$deletedFoldersCount = 0
 
-				foreach ($file in $filesToDelete) {
-					$totalBytesFreed += $file.Length
+			# Each item gets its own try/catch, so one item that cannot be deleted (i.e. a locked file) is counted as a failure and the script moves on to the next item
+			foreach ($file in $filesToDelete) {
+				try {
 					if (-not $NoConsoleOutput) { Write-Host "Deleting file: $($file.FullName)" -ForegroundColor Yellow }
-					Remove-Item $file.FullName -Force
+					Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
+					$totalBytesFreed += $file.Length
 					$deletedFilesCount++
 				}
+				catch {
+					$failedCount++
+					$errorLine = "Could not delete $($file.FullName): $($_.Exception.Message)"
+					if (-not $NoConsoleOutput) {
+						Write-Host ""
+						Write-Warning $errorLine
+					}
+					$resultLines += $errorLine
+				}
+			}
 
-				foreach ($folder in $folders) {
+			foreach ($folder in $folders) {
+				try {
 					$folderSize = (Get-ChildItem -Path $folder.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
 					if (-not $folderSize) { $folderSize = 0 }
-					$totalBytesFreed += $folderSize
 					if (-not $NoConsoleOutput) { Write-Host "Deleting folder: $($folder.FullName)" -ForegroundColor Yellow }
-					Remove-Item $folder.FullName -Recurse -Force
+					Remove-Item -LiteralPath $folder.FullName -Recurse -Force -ErrorAction Stop
+					$totalBytesFreed += $folderSize
 					$deletedFoldersCount++
 				}
+				catch {
+					$failedCount++
+					$errorLine = "Could not delete $($folder.FullName): $($_.Exception.Message)"
+					if (-not $NoConsoleOutput) {
+						Write-Host ""
+						Write-Warning $errorLine
+					}
+					$resultLines += $errorLine
+				}
+			}
 
-				$totalDeleted = $deletedFilesCount + $deletedFoldersCount
-				if ($totalDeleted -gt 0) {
-					$totalFreedMB = [math]::Round($totalBytesFreed / 1MB, 2)
-					$totalFreedGB = [math]::Round($totalBytesFreed / 1GB, 2)
-					$freedDisplay = if ($totalBytesFreed -ge 1GB) { "$totalFreedGB GB" }
-					else { "$totalFreedMB MB" }
-					$fileWord = if ($deletedFilesCount -eq 1) { "file" } else { "files" }
-					$folderWord = if ($deletedFoldersCount -eq 1) { "folder" } else { "folders" }
-					$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedFilesCount $fileWord and $deletedFoldersCount $folderWord deleted, $freedDisplay freed."
-					if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Green }
-				}
-				else {
-					$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] No deletions were necessary."
-					if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Yellow }
-				}
-				$resultLines += $summaryLine
+			$totalDeleted = $deletedFilesCount + $deletedFoldersCount
+			if ($totalDeleted -gt 0 -or $failedCount -gt 0) {
+				$totalFreedMB = [math]::Round($totalBytesFreed / 1MB, 2)
+				$totalFreedGB = [math]::Round($totalBytesFreed / 1GB, 2)
+				$freedDisplay = if ($totalBytesFreed -ge 1GB) { "$totalFreedGB GB" }
+				else { "$totalFreedMB MB" }
+				$fileWord = if ($deletedFilesCount -eq 1) { "file" } else { "files" }
+				$folderWord = if ($deletedFoldersCount -eq 1) { "folder" } else { "folders" }
+				$failedNote = if ($failedCount -gt 0) { ", $failedCount failure(s)" } else { '' }
+				$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedFilesCount $fileWord and $deletedFoldersCount $folderWord deleted, $freedDisplay freed$failedNote."
+				if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Green }
 			}
-			catch {
-				$errorLine = "$ScriptName`: [$env:COMPUTERNAME] An error occurred while trying to delete items in '$programdataPatchmypcFolder': $($_.Exception.Message)"
-				Write-Host ""
-				Write-Error $errorLine
-				$resultLines += $errorLine
+			else {
+				$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] No deletions were necessary."
+				if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Yellow }
 			}
+			$resultLines += $summaryLine
 		}
 	}
 }
@@ -248,6 +332,11 @@ if ($SaveResults) {
 		Write-Host ""
 		Write-Warning "Could not save results to '$SaveResults': $($_.Exception.Message)"
 	}
+}
+
+# Exit with an error code if any item could not be deleted or the updater could not be closed
+if ($failedCount -gt 0) {
+	exit 1
 }
 
 exit 0

@@ -3,8 +3,11 @@
 
 # NOTE: Electron-based apps (i.e. Claude, Discord, Slack, GitHub Desktop, etc.) commonly leave previous app-* folders behind after updates
 
+# NOTE2: If an app is still running (i.e. Discord can keep files open in a previous app-* folder and block its deletion), the script asks whether to close it first; answering N skips that app and moves on to the next one, and -Force closes it without asking (with -NoConsoleOutput there is no way to ask, so a running app is skipped unless -Force is specified)
+
 # Optional flags:
 #     -DeleteAll:          Automatically delete all redundant app-* folders without prompting
+#     -Force:              Automatically close a running app without prompting before deleting its previous app-* folders
 #     -List:               Show all app-* folders found without processing
 #     -NoConsoleOutput:    Suppress console output (requires -DeleteAll and -SaveResults)
 #     -Preview:            Show what would be deleted without making any changes
@@ -15,6 +18,7 @@
 [CmdletBinding(PositionalBinding=$false)]
 param (
 	[switch]$DeleteAll,
+	[switch]$Force,
 	[switch]$List,
 	[switch]$NoConsoleOutput,
 	[switch]$Preview,
@@ -28,9 +32,10 @@ $ScriptName = Split-Path $PSCommandPath -Leaf
 
 # Handle -Help immediately
 if ($Help) {
-	Write-Host "`nUsage:`n    .\$ScriptName [-DeleteAll] [-List] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Table] [-Help]" -ForegroundColor Cyan
+	Write-Host "`nUsage:`n    .\$ScriptName [-DeleteAll] [-Force] [-List] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Table] [-Help]" -ForegroundColor Cyan
 	Write-Host "`nOptional flags:" -ForegroundColor Cyan
 	Write-Host "  -DeleteAll           Automatically delete all redundant app-* folders without prompting" -ForegroundColor Cyan
+	Write-Host "  -Force               Automatically close a running app without prompting before deleting its previous app-* folders" -ForegroundColor Cyan
 	Write-Host "  -List                Show all app-* folders found without processing" -ForegroundColor Cyan
 	Write-Host "  -NoConsoleOutput     Suppress console output (requires -DeleteAll and -SaveResults)" -ForegroundColor Cyan
 	Write-Host "  -Preview             Show what would be deleted without making any changes" -ForegroundColor Cyan
@@ -67,6 +72,7 @@ if ($NoConsoleOutput -and (-not $DeleteAll -or -not $SaveResults)) {
 $FileOutputLines = @()
 $deletedCount = 0
 $skippedCount = 0
+$skippedAppCount = 0
 $totalBytesFreed = 0
 
 if (-not $NoConsoleOutput) { Write-Host "`nScanning $env:LOCALAPPDATA for app-* folders..." -ForegroundColor Cyan }
@@ -162,6 +168,62 @@ foreach ($group in $grouped) {
 		$FileOutputLines += "  Keeping: $($keep.Name) ($keepSizeMB MB)"
 	}
 
+	# Check whether the app is still running (i.e. any process started from inside its folder), since a running app can keep files open in a previous app-* folder and block its deletion
+	$appName = Split-Path $group.Name -Leaf
+	$appPathPrefix = "$($group.Name)\"
+	$isInAppFolder = { $_.Path -and $_.Path.StartsWith($appPathPrefix, [System.StringComparison]::OrdinalIgnoreCase) }
+	$runningProcesses = @(Get-Process -ErrorAction SilentlyContinue | Where-Object -FilterScript $isInAppFolder)
+
+	if ($runningProcesses.Count -gt 0) {
+		if ($Preview) {
+			# -Preview simulates answering Y (or using -Force), so it only reports that the app would be closed and still lists everything that would be deleted
+			$runningLine = if ($Force) { "  Running: $appName (would be closed first)" }
+			else { "  Running: $appName (would prompt to close it first)" }
+			if (-not $NoConsoleOutput) { Write-Host $runningLine -ForegroundColor Yellow }
+			if ($SaveResults) {
+				$FileOutputLines += $runningLine
+			}
+		}
+		else {
+			$skipReason = $null
+			if (-not $Force) {
+				if ($NoConsoleOutput) {
+					# There is no way to ask with console output suppressed, so a running app is skipped instead of closed
+					$skipReason = "still running, use -Force to close it automatically"
+				}
+				else {
+					$response = Read-Host "`n  '$appName' is still running. Close it now? (Y/N)"
+					if ($response -notmatch '^[Yy]$') { $skipReason = "not closed" }
+				}
+			}
+
+			if (-not $skipReason) {
+				Get-Process -ErrorAction SilentlyContinue | Where-Object -FilterScript $isInAppFolder | Stop-Process -Force -ErrorAction SilentlyContinue
+				# Give Windows a moment to release the file handles of the closed processes
+				Start-Sleep -Seconds 2
+				if (@(Get-Process -ErrorAction SilentlyContinue | Where-Object -FilterScript $isInAppFolder).Count -gt 0) {
+					$skipReason = "could not be closed"
+				}
+				else {
+					if (-not $NoConsoleOutput) { Write-Host "  Closed: $appName" -ForegroundColor Yellow }
+					if ($SaveResults) {
+						$FileOutputLines += "  Closed: $appName"
+					}
+				}
+			}
+
+			# Skip this app's folders and move on to the next app
+			if ($skipReason) {
+				if (-not $NoConsoleOutput) { Write-Host "  Skipped: $appName ($skipReason)" -ForegroundColor Yellow }
+				if ($SaveResults) {
+					$FileOutputLines += "  Skipped: $appName ($skipReason)"
+				}
+				$skippedAppCount++
+				continue
+			}
+		}
+	}
+
 	foreach ($folder in $toDelete) {
 		# Calculate folder size before deletion
 		$folderSize = (Get-ChildItem -Path $folder.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
@@ -190,8 +252,9 @@ foreach ($group in $grouped) {
 			}
 
 			try {
-				$totalBytesFreed += $folderSize
 				Remove-Item -Path $folder.FullName -Recurse -Force -ErrorAction Stop
+				# Count the freed bytes only after the delete succeeds, so a folder that could not be deleted is not counted as freed
+				$totalBytesFreed += $folderSize
 				$folderSizeMB = [math]::Round($folderSize / 1MB, 2)
 				if (-not $NoConsoleOutput) { Write-Host "  Deleted: $($folder.Name) ($folderSizeMB MB)" -ForegroundColor Yellow }
 				if ($SaveResults) {
@@ -224,7 +287,8 @@ if ($Preview) {
 	if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Cyan }
 }
 else {
-	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount folder(s) deleted, $freedDisplay freed."
+	$skippedAppsNote = if ($skippedAppCount -gt 0) { ", $skippedAppCount app(s) skipped" } else { '' }
+	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount folder(s) deleted, $freedDisplay freed$skippedAppsNote."
 	if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Green }
 }
 

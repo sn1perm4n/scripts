@@ -3,7 +3,7 @@
 
 # NOTE: Electron-based apps (i.e. Claude, Discord, Slack, GitHub Desktop, etc.) commonly leave previous app-* folders behind after updates
 
-# NOTE2: If an app is still running (i.e. Discord can keep files open in a previous app-* folder and block its deletion), the script asks whether to close it first; answering N skips that app and moves on to the next one, and -Force closes it without asking (with -NoConsoleOutput there is no way to ask, so a running app is skipped unless -Force is specified)
+# NOTE2: A running app can keep files open in a previous app-* folder and block its deletion, so if an app is still running the script asks whether to close it first; answering N skips that app and moves on to the next one, and -Force closes it without asking (with -NoConsoleOutput there is no way to ask, so a running app is skipped unless -Force is specified)
 
 # Optional flags:
 #     -DeleteAll:          Automatically delete all redundant app-* folders without prompting
@@ -69,10 +69,11 @@ if ($NoConsoleOutput -and (-not $DeleteAll -or -not $SaveResults)) {
 	exit 1
 }
 
-$FileOutputLines = @()
+# Seed the hostname as the first saved line, so a fleet of per-machine files can be identified at a glance
+$FileOutputLines = @("$env:COMPUTERNAME`:")
 $deletedCount = 0
-$skippedCount = 0
 $skippedAppCount = 0
+$failedCount = 0
 $totalBytesFreed = 0
 
 if (-not $NoConsoleOutput) { Write-Host "`nScanning $env:LOCALAPPDATA for app-* folders..." -ForegroundColor Cyan }
@@ -85,7 +86,7 @@ if (-not $appFolders -or $appFolders.Count -eq 0) {
 	if (-not $NoConsoleOutput) { Write-Host "`n$ScriptName`: [$env:COMPUTERNAME] No app-* folders found." -ForegroundColor Green }
 	if ($SaveResults) {
 		try {
-			[System.IO.File]::WriteAllText($SaveResults, "$ScriptName`: [$env:COMPUTERNAME] No app-* folders found.")
+			[System.IO.File]::WriteAllText($SaveResults, "$env:COMPUTERNAME`:`n$ScriptName`: [$env:COMPUTERNAME] No app-* folders found.")
 		}
 		catch {
 			Write-Host ""
@@ -105,7 +106,7 @@ if ($List) {
 	}
 	if ($SaveResults) {
 		try {
-			$outputString = (($lines + "" + "$($appFolders.Count) app-* folder(s) found.") -join "`n")
+			$outputString = ((@("$env:COMPUTERNAME`:") + $lines + "" + "$($appFolders.Count) app-* folder(s) found.") -join "`n")
 			[System.IO.File]::WriteAllText($SaveResults, $outputString)
 		}
 		catch {
@@ -126,7 +127,7 @@ if ($Table) {
 	if ($SaveResults) {
 		try {
 			$tableLines = $appFolders | Select-Object Name, FullName, LastWriteTime | Format-Table -AutoSize | Out-String
-			$outputString = "$tableLines`n$($appFolders.Count) app-* folder(s) found."
+			$outputString = "$env:COMPUTERNAME`:`n$tableLines`n$($appFolders.Count) app-* folder(s) found."
 			[System.IO.File]::WriteAllText($SaveResults, $outputString)
 		}
 		catch {
@@ -143,7 +144,6 @@ $grouped = $appFolders | Group-Object { $_.Parent.FullName }
 foreach ($group in $grouped) {
 	# Skip groups with only one app-* folder — nothing to delete
 	if ($group.Count -le 1) {
-		$skippedCount++
 		continue
 	}
 
@@ -203,6 +203,7 @@ foreach ($group in $grouped) {
 				Start-Sleep -Seconds 2
 				if (@(Get-Process -ErrorAction SilentlyContinue | Where-Object -FilterScript $isInAppFolder).Count -gt 0) {
 					$skipReason = "could not be closed"
+					$failedCount++
 				}
 				else {
 					if (-not $NoConsoleOutput) { Write-Host "  Closed: $appName" -ForegroundColor Yellow }
@@ -263,6 +264,7 @@ foreach ($group in $grouped) {
 				$deletedCount++
 			}
 			catch {
+				$failedCount++
 				if (-not $NoConsoleOutput) {
 					Write-Host ""
 					Write-Warning "Could not delete $($folder.FullName): $($_.Exception.Message)"
@@ -288,7 +290,8 @@ if ($Preview) {
 }
 else {
 	$skippedAppsNote = if ($skippedAppCount -gt 0) { ", $skippedAppCount app(s) skipped" } else { '' }
-	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount folder(s) deleted, $freedDisplay freed$skippedAppsNote."
+	$failedNote = if ($failedCount -gt 0) { ", $failedCount failure(s)" } else { '' }
+	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount folder(s) deleted, $freedDisplay freed$skippedAppsNote$failedNote."
 	if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Green }
 }
 
@@ -311,6 +314,11 @@ if ($SaveResults) {
 		Write-Host ""
 		Write-Warning "Could not save results to '$SaveResults': $($_.Exception.Message)"
 	}
+}
+
+# Exit with an error code if any folder could not be deleted or any app could not be closed
+if ($failedCount -gt 0) {
+	exit 1
 }
 
 # Read-Host # Uncomment when testing, prevents the script window from closing so you can review the output

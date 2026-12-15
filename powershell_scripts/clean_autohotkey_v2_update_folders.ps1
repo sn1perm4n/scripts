@@ -51,7 +51,12 @@ if ($NoConsoleOutput -and (-not $DeleteAll -or -not $SaveResults)) {
 	exit 1
 }
 
-# Validate the save path if specified
+# Resolve -SaveResults against the current PowerShell location, since the .NET file methods used below resolve relative paths against the process working directory instead
+if ($SaveResults) {
+	$SaveResults = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SaveResults)
+}
+
+# Validate -SaveResults path if specified
 if ($SaveResults) {
 	$saveDir = Split-Path $SaveResults -Parent
 	if ($saveDir -and -not (Test-Path $saveDir)) {
@@ -74,7 +79,7 @@ if ($SaveResults -and -not (Test-Path $SaveResults)) {
 
 # Check the 64-bit location first since it's the more common install, then the 32-bit location
 $candidatePaths = @('C:\Program Files\AutoHotkey', 'C:\Program Files (x86)\AutoHotkey')
-$installPaths = @($candidatePaths | Where-Object { Test-Path $_ })
+$installPaths = @($candidatePaths | Where-Object { Test-Path -LiteralPath $_ })
 
 if ($installPaths.Count -eq 0) {
 	$notFoundLine = "$ScriptName`: [$env:COMPUTERNAME] AutoHotkey installation not found in either Program Files location."
@@ -93,11 +98,12 @@ if ($installPaths.Count -eq 0) {
 
 $resultLines = @()
 $deletedCount = 0
+$failedCount = 0
 $totalBytesFreed = 0
 
 foreach ($installPath in $installPaths) {
 	# Only folders like v2.0.26 or v2.0.27 match; the "v2" and "UX" folders are excluded by requiring at least one dot after "v2"
-	$oldVersionFolders = @(Get-ChildItem -Path $installPath -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^v2\.\d+(\.\d+)*$' })
+	$oldVersionFolders = @(Get-ChildItem -LiteralPath $installPath -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^v2\.\d+(\.\d+)*$' })
 
 	if (-not $NoConsoleOutput) { Write-Host "`n$installPath" -ForegroundColor Cyan }
 	$resultLines += $installPath
@@ -109,7 +115,7 @@ foreach ($installPath in $installPaths) {
 	}
 
 	foreach ($folder in $oldVersionFolders) {
-		$folderSize = (Get-ChildItem -Path $folder.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+		$folderSize = (Get-ChildItem -LiteralPath $folder.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
 		if (-not $folderSize) { $folderSize = 0 }
 		$folderSizeMB = [math]::Round($folderSize / 1MB, 2)
 
@@ -132,15 +138,18 @@ foreach ($installPath in $installPaths) {
 		}
 
 		try {
-			Remove-Item -Path $folder.FullName -Recurse -Force -ErrorAction Stop
+			Remove-Item -LiteralPath $folder.FullName -Recurse -Force -ErrorAction Stop
 			$totalBytesFreed += $folderSize
 			if (-not $NoConsoleOutput) { Write-Host "  Deleted: $($folder.Name) ($folderSizeMB MB)" -ForegroundColor Yellow }
 			$resultLines += "  Deleted: $($folder.Name) ($folderSizeMB MB)"
 			$deletedCount++
 		}
 		catch {
-			Write-Host ""
-			Write-Warning "Could not delete $($folder.FullName): $($_.Exception.Message)"
+			$failedCount++
+			if (-not $NoConsoleOutput) {
+				Write-Host ""
+				Write-Warning "Could not delete $($folder.FullName): $($_.Exception.Message)"
+			}
 			$resultLines += "  Could not delete $($folder.FullName): $($_.Exception.Message)"
 		}
 	}
@@ -158,7 +167,8 @@ if ($Preview) {
 	if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Cyan }
 }
 else {
-	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount folder(s) deleted, $freedDisplay freed."
+	$failedNote = if ($failedCount -gt 0) { ", $failedCount failure(s)" } else { '' }
+	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount folder(s) deleted, $freedDisplay freed$failedNote."
 	if (-not $NoConsoleOutput) { Write-Host "`n$summaryLine" -ForegroundColor Green }
 }
 $resultLines += $summaryLine
@@ -175,6 +185,11 @@ if ($SaveResults) {
 		Write-Host ""
 		Write-Warning "Could not save results to '$SaveResults': $($_.Exception.Message)"
 	}
+}
+
+# Exit with an error code if any folder could not be deleted
+if ($failedCount -gt 0) {
+	exit 1
 }
 
 exit 0

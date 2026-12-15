@@ -98,16 +98,16 @@ $registryPath = "HKCU:\Control Panel\NotifyIconSettings"
 
 if (-not (Test-Path $registryPath)) {
 	$errorMessage = "Registry path not found: $registryPath"
-	if ($NoConsoleOutput) {
+	if ($SaveResults) {
 		try {
-			[System.IO.File]::AppendAllText($SaveResults, "$errorMessage`n")
+			[System.IO.File]::WriteAllText($SaveResults, (($FileOutputLines + $errorMessage) -join "`n"))
 		}
 		catch {
 			Write-Host ""
-			Write-Error $errorMessage
+			Write-Warning "Could not save results to '$SaveResults': $($_.Exception.Message)"
 		}
 	}
-	else {
+	if (-not $NoConsoleOutput) {
 		Write-Host ""
 		Write-Error $errorMessage
 	}
@@ -137,7 +137,10 @@ public class RegHelper {
     );
 }
 "@
-Add-Type -TypeDefinition $regQueryInfoKeySource
+# Only add the type once per PowerShell session, since adding it again in the same session throws a "type already exists" error
+if (-not ('RegHelper' -as [type])) {
+	Add-Type -TypeDefinition $regQueryInfoKeySource
+}
 
 $subkeys = Get-ChildItem -Path $registryPath -ErrorAction SilentlyContinue
 
@@ -302,16 +305,16 @@ if ($PSBoundParameters.ContainsKey('Backup') -and -not $Preview) {
 	}
 	catch {
 		$errorMessage = "Could not save backup, so no keys were deleted: $($_.Exception.Message)"
-		if ($NoConsoleOutput) {
+		if ($SaveResults) {
 			try {
-				[System.IO.File]::AppendAllText($SaveResults, "$errorMessage`n")
+				[System.IO.File]::WriteAllText($SaveResults, (($FileOutputLines + $errorMessage) -join "`n"))
 			}
 			catch {
 				Write-Host ""
-				Write-Error $errorMessage
+				Write-Warning "Could not save results to '$SaveResults': $($_.Exception.Message)"
 			}
 		}
-		else {
+		if (-not $NoConsoleOutput) {
 			Write-Host ""
 			Write-Error $errorMessage
 		}

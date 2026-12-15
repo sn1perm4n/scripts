@@ -144,6 +144,7 @@ Write-Host ""
 
 # Delete stale entries
 $deletedCount = 0
+$failedCount = 0
 foreach ($entry in $staleEntries) {
 	if ($Preview) {
 		Write-Host "Would delete stale entry: $($entry.KeyName)" -ForegroundColor Yellow
@@ -158,6 +159,7 @@ foreach ($entry in $staleEntries) {
 			$deletedCount++
 		}
 		catch {
+			$failedCount++
 			Write-Host ""
 			Write-Warning "Could not delete $($entry.KeyName): $($_.Exception.Message)"
 		}
@@ -177,6 +179,7 @@ if ($activeEntry.IsPromoted -ne 1) {
 			Write-Host "       ExecutablePath  : $($activeEntry.ExecutablePath)"
 		}
 		catch {
+			$failedCount++
 			Write-Host ""
 			Write-Warning "Could not set IsPromoted for $($activeEntry.KeyName): $($_.Exception.Message)"
 		}
@@ -229,9 +232,18 @@ if ($Preview) {
 	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] Preview complete. $deletedCount stale entry/entries would be deleted."
 	Write-Host $summaryLine -ForegroundColor Cyan
 }
+elseif ($failedCount -gt 0) {
+	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount stale entry/entries deleted, $failedCount failure(s). Claude system tray icon was not fully cleaned, see the warnings above."
+	Write-Host $summaryLine -ForegroundColor Yellow
+}
 else {
 	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $deletedCount stale entry/entries deleted. Claude system tray icon cleaned and promoted successfully."
 	Write-Host $summaryLine -ForegroundColor Green
+}
+
+# Exit with an error code if any stale entry could not be deleted or the active entry could not be promoted
+if ($failedCount -gt 0) {
+	exit 1
 }
 
 # Read-Host # Uncomment when testing, prevents the script window from closing so you can review the output

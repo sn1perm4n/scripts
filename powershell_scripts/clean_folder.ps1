@@ -90,8 +90,9 @@ if (-not $Path) {
 }
 
 # Refuse drive roots and core system folders, since deleting their contents could make Windows unusable
+# System32, %APPDATA%, and %LOCALAPPDATA% are blocked too (exact matches only, so their subfolders can still be cleaned), since wiping them would break Windows or reset the settings of every app
 $resolvedTarget = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path).TrimEnd('\')
-$protectedFolders = @($env:SystemDrive, $env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:USERPROFILE, (Split-Path $env:USERPROFILE -Parent)) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') }
+$protectedFolders = @($env:SystemDrive, $env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, $env:USERPROFILE, (Split-Path $env:USERPROFILE -Parent), "$env:SystemRoot\System32", $env:APPDATA, $env:LOCALAPPDATA) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') }
 if ($resolvedTarget -match '^[A-Za-z]:?$' -or $resolvedTarget -in $protectedFolders) {
 	Write-Host ""
 	Write-Error "$ScriptName`: Refusing to clean a drive root or core system folder: '$resolvedTarget'"
@@ -161,6 +162,12 @@ try {
 		$failedCount++
 	}
 
+	# Leave out anything behind a junction or symlink, since Windows PowerShell 5.1 can list the files a link points to and those files live outside this folder
+	$linkPaths = @($allItems | Where-Object { $_.PSIsContainer -and ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) } | ForEach-Object { $_.FullName + '\' })
+	if ($linkPaths.Count -gt 0) {
+		$allItems = @($allItems | Where-Object { $itemPath = $_.FullName; -not ($linkPaths | Where-Object { $itemPath.StartsWith($_, [System.StringComparison]::OrdinalIgnoreCase) }) })
+	}
+
 	# Decide which items to delete: -Exclude skips matching files or folders (and everything inside them), -Filter limits deletion to files with matching names, and -OlderThan limits deletion to files older than the cutoff
 	$rootFullPath = (Get-Item -LiteralPath $Path).FullName.TrimEnd('\', '/')
 	$cutoffDate = if ($OlderThan -gt 0) { (Get-Date).AddDays(-$OlderThan) } else { $null }
@@ -195,7 +202,8 @@ try {
 	}
 
 	if ($items.Count -eq 0) {
-		$warningMessage = "The directory '$Path' has no items to delete after applying -Exclude, -Filter, and -OlderThan."
+		$warningMessage = if ($Exclude -or $Filter -or $OlderThan -gt 0) { "The directory '$Path' has no items to delete after applying -Exclude, -Filter, and -OlderThan." }
+		else { "The directory '$Path' has no items to delete (items that could not be read are reported above)." }
 		if (-not $NoConsoleOutput) {
 			Write-Host ""
 			Write-Warning $warningMessage
@@ -219,8 +227,9 @@ try {
 
 	if (-not $NoConsoleOutput) { Write-Host "`nThe following items will be deleted from '$Path':" -ForegroundColor Cyan }
 	$items | ForEach-Object {
-		if (-not $NoConsoleOutput) { Write-Host " - $($_.FullName)" }
-		if ($SaveResults) { $FileOutputLines += " - $($_.FullName)" }
+		$linkNote = if ($_.PSIsContainer -and ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) { ' (shortcut to another folder, only the link is deleted)' } else { '' }
+		if (-not $NoConsoleOutput) { Write-Host " - $($_.FullName)$linkNote" }
+		if ($SaveResults) { $FileOutputLines += " - $($_.FullName)$linkNote" }
 	}
 
 	$totalFreedMB = [math]::Round($totalBytesFreed / 1MB, 2)
@@ -270,11 +279,17 @@ try {
 		$deletedCount = 0
 		foreach ($item in ($items | Sort-Object { $_.FullName.Length } -Descending)) {
 			try {
-				# A folder that still contains something (i.e. a child that could not be deleted) is left in place, since Remove-Item would prompt for confirmation instead of failing
-				if ($item.PSIsContainer -and (Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {
-					continue
+				# A junction or symlink to a folder is removed as a link only, so the files it points to are left alone (the check below would otherwise look through the link and skip it)
+				if ($item.PSIsContainer -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+					[System.IO.Directory]::Delete($item.FullName)
 				}
-				Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+				else {
+					# A folder that still contains something (i.e. a child that could not be deleted) is left in place, since Remove-Item would prompt for confirmation instead of failing
+					if ($item.PSIsContainer -and (Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+						continue
+					}
+					Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+				}
 				$deletedCount++
 			}
 			catch {
@@ -300,20 +315,13 @@ try {
 }
 catch {
 	$errorMessage = "$ScriptName`: An error occurred while trying to delete items in '$Path': $($_.Exception.Message)"
-	if ($NoConsoleOutput) {
-		try {
-			[System.IO.File]::AppendAllText($SaveResults, "$errorMessage`n")
-		}
-		catch {
-			Write-Host ""
-			Write-Error $errorMessage
-		}
-	}
-	else {
+	# Keep the results collected so far and add the error to them, so they are still saved below instead of being lost
+	if ($SaveResults) { $FileOutputLines += $errorMessage }
+	if (-not $NoConsoleOutput) {
 		Write-Host ""
 		Write-Error $errorMessage
 	}
-	exit 1
+	$failedCount++
 }
 
 # Save results to text file if requested

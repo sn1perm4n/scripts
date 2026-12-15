@@ -80,7 +80,7 @@ if (-not $NoConsoleOutput) { Write-Host "`nScanning $env:LOCALAPPDATA for app-* 
 
 # Find all app-* versioned folders recursively under AppData\Local
 $appFolders = Get-ChildItem -Path $env:LOCALAPPDATA -Directory -Filter "app-*" -Recurse -ErrorAction SilentlyContinue |
-	Where-Object { $_.Name -match '^app-(\d+(?:\.\d+)*)$' }
+	Where-Object { $_.Name -match '^app-(\d+(?:\.\d+)*)$' -and [version]::TryParse($matches[1], [ref]$null) }
 
 if (-not $appFolders -or $appFolders.Count -eq 0) {
 	if (-not $NoConsoleOutput) { Write-Host "`n$ScriptName`: [$env:COMPUTERNAME] No app-* folders found." -ForegroundColor Green }

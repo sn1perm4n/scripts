@@ -11,11 +11,16 @@
 
 # NOTE4: Drive status comes from Get-BitLockerVolume (which does not depend on the Windows display language), so -Decrypt and the drive list in -Preview need the BitLocker PowerShell module; -Enable and -Disable work without it
 
+# NOTE5: With -Hostname or -HostFile, targets are managed over DCOM CIM sessions (WMI), so the remote machine needs neither the BitLocker PowerShell module nor manage-bde, but it must allow remote DCOM/WMI access for an administrator account; -Decrypt on remote targets requires -Drive and starts the decryption without waiting for it to finish (use -Preview to check the progress later), and the local computer cannot be listed as a remote target
+
 # Optional flags:
 #     -Decrypt:            Decrypt the drives given with -Drive (or chosen from a menu) with manage-bde -off, then show progress until they are fully decrypted
 #     -Disable:            Prevent Windows from encrypting drives automatically (sets PreventDeviceEncryption to 1) without prompting
 #     -Drive <LETTER>:     One or more drive letters, comma-separated (i.e. C or C:,D:), for -Decrypt or -Preview; omit with -Decrypt for a menu of the drives that are not fully decrypted
 #     -Enable:             Allow Windows to encrypt drives automatically (the default behavior) without prompting
+#     -HostFile <PATH>:    Path to a text file listing one remote hostname per line (mutually exclusive with -Hostname)
+#     -Hostname <NAME>:    A single remote hostname to target (mutually exclusive with -HostFile)
+#     -Interactive:        Prompt for alternate credentials to use against remote targets (input is masked); omit to use the current user's context
 #     -NoConsoleOutput:    Suppress console output (requires -SaveResults and -Enable, -Disable, or -Decrypt; -Decrypt also requires -Drive and does not wait for the decryption to finish)
 #     -Preview:            Report the automatic device encryption setting and the status of each drive without changing anything
 #     -SaveResults <PATH>: Save results to a text file (appends if file exists, with a hostname header identifying the machine the script was run from)
@@ -29,6 +34,9 @@ param (
 	[switch]$Disable,
 	[string[]]$Drive,
 	[switch]$Enable,
+	[string]$HostFile,
+	[string]$Hostname,
+	[switch]$Interactive,
 	[switch]$NoConsoleOutput,
 	[switch]$Preview,
 	[string]$SaveResults,
@@ -40,12 +48,15 @@ $ScriptName = Split-Path $PSCommandPath -Leaf
 
 # Handle -Help immediately
 if ($Help) {
-	Write-Host "`nUsage:`n    .\$ScriptName [-Decrypt] [-Disable] [-Drive <LETTER>] [-Enable] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
+	Write-Host "`nUsage:`n    .\$ScriptName [-Decrypt] [-Disable] [-Drive <LETTER>] [-Enable] [-HostFile <PATH>] [-Hostname <NAME>] [-Interactive] [-NoConsoleOutput] [-Preview] [-SaveResults <PATH>] [-Help]" -ForegroundColor Cyan
 	Write-Host "`nOptional flags:" -ForegroundColor Cyan
 	Write-Host "  -Decrypt             Decrypt the drives given with -Drive (or chosen from a menu) with manage-bde -off, then show progress until they are fully decrypted" -ForegroundColor Cyan
 	Write-Host "  -Disable             Prevent Windows from encrypting drives automatically (sets PreventDeviceEncryption to 1) without prompting" -ForegroundColor Cyan
 	Write-Host "  -Drive <LETTER>      One or more drive letters, comma-separated (i.e. C or C:,D:), for -Decrypt or -Preview; omit with -Decrypt for a menu of the drives that are not fully decrypted" -ForegroundColor Cyan
 	Write-Host "  -Enable              Allow Windows to encrypt drives automatically (the default behavior) without prompting" -ForegroundColor Cyan
+	Write-Host "  -HostFile <PATH>     Path to a text file listing one remote hostname per line (mutually exclusive with -Hostname)" -ForegroundColor Cyan
+	Write-Host "  -Hostname <NAME>     A single remote hostname to target (mutually exclusive with -HostFile)" -ForegroundColor Cyan
+	Write-Host "  -Interactive         Prompt for alternate credentials to use against remote targets (input is masked); omit to use the current user's context" -ForegroundColor Cyan
 	Write-Host "  -NoConsoleOutput     Suppress console output (requires -SaveResults and -Enable, -Disable, or -Decrypt; -Decrypt also requires -Drive and does not wait for the decryption to finish)" -ForegroundColor Cyan
 	Write-Host "  -Preview             Report the automatic device encryption setting and the status of each drive without changing anything" -ForegroundColor Cyan
 	Write-Host "  -SaveResults <PATH>  Save results to a text file (appends if file exists, with a hostname header identifying the machine the script was run from)" -ForegroundColor Cyan
@@ -77,6 +88,29 @@ if ($Drive -and -not ($Decrypt -or $Preview)) {
 	Write-Error "$ScriptName`: -Drive requires -Decrypt or -Preview."
 	exit 1
 }
+
+# -Hostname and -HostFile are mutually exclusive, since they're two different ways of specifying the same thing
+if ($Hostname -and $HostFile) {
+	Write-Host ""
+	Write-Error "$ScriptName`: -Hostname and -HostFile are mutually exclusive."
+	exit 1
+}
+
+# -HostFile requires the file to already exist, since it's read from rather than written to
+if ($HostFile -and -not (Test-Path -LiteralPath $HostFile)) {
+	Write-Host ""
+	Write-Error "$ScriptName`: -HostFile not found: '$HostFile'"
+	exit 1
+}
+
+# -Interactive only applies to remote targets
+if ($Interactive -and -not ($Hostname -or $HostFile)) {
+	Write-Host ""
+	Write-Error "$ScriptName`: -Interactive requires -Hostname or -HostFile."
+	exit 1
+}
+
+$remoteMode = [bool]($Hostname -or $HostFile)
 
 # Turn -Drive into a clean list of drive letters like "C:", since it accepts C, C:, c:\ and comma-separated lists
 $driveList = @()
@@ -157,7 +191,7 @@ $failedCount = 0
 $bitLockerCmdAvailable = [bool](Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue)
 
 # -Preview reports the current setting and drive status and bypasses the interactive menu entirely
-if ($Preview) {
+if ($Preview -and -not $remoteMode) {
 	try {
 		$currentValue = if (Test-Path -LiteralPath $regPath) { (Get-ItemProperty -LiteralPath $regPath -Name $regName -ErrorAction SilentlyContinue).$regName } else { $null }
 
@@ -209,7 +243,7 @@ if ($Preview) {
 }
 
 # If none of -Enable, -Disable, or -Decrypt is passed, fall through to interactive menu
-if (-not $Enable -and -not $Disable -and -not $Decrypt) {
+if (-not $Enable -and -not $Disable -and -not $Decrypt -and -not $Preview) {
 	Write-Host "`n1. Enable automatic device encryption"
 	Write-Host "2. Disable automatic device encryption"
 	Write-Host "3. Decrypt drive(s)"
@@ -227,8 +261,178 @@ if (-not $Enable -and -not $Disable -and -not $Decrypt) {
 	$Decrypt = $key -eq '3'
 }
 
+# Remote targets are handled over DCOM CIM sessions (WMI), so neither the BitLocker PowerShell module nor manage-bde is needed on the remote machine
+if ($remoteMode) {
+	# -Decrypt needs -Drive on remote targets, since a drive menu cannot be shown for several machines
+	if ($Decrypt -and $driveList.Count -eq 0) {
+		Write-Host ""
+		Write-Error "$ScriptName`: -Decrypt on remote targets requires -Drive."
+		exit 1
+	}
+
+	# Build the list of targets: an explicit single host, or a file of hosts
+	if ($Hostname) {
+		$targets = @($Hostname)
+	}
+	else {
+		$targets = @(Get-Content -LiteralPath $HostFile | Where-Object { $_.Trim() -ne '' } | ForEach-Object { $_.Trim() })
+	}
+
+	# Prompt for alternate credentials if requested; Get-Credential always masks the password input
+	$credParam = @{}
+	if ($Interactive) {
+		$remoteCredential = Get-Credential -Message "Enter credentials for remote BitLocker device encryption management"
+		if (-not $remoteCredential) {
+			Write-Host ""
+			Write-Error "$ScriptName`: No credentials were entered."
+			exit 1
+		}
+		$credParam = @{ Credential = $remoteCredential }
+	}
+
+	# Registry location of the PreventDeviceEncryption value, and the WMI namespace and status names used for drive status
+	$hiveLocalMachine = [uint32]2147483650
+	$regArgs = @{ hDefKey = $hiveLocalMachine; sSubKeyName = 'SYSTEM\CurrentControlSet\Control\BitLocker'; sValueName = $regName }
+	$bitLockerNamespace = 'root/CIMV2/Security/MicrosoftVolumeEncryption'
+	$conversionNames = @('FullyDecrypted', 'FullyEncrypted', 'EncryptionInProgress', 'DecryptionInProgress', 'EncryptionPaused', 'DecryptionPaused')
+	$protectionNames = @('Off', 'On', 'Unknown')
+
+	foreach ($target in $targets) {
+		$dcomSession = $null
+		$isLocal = ($target -eq $env:COMPUTERNAME) -or ($target -eq 'localhost') -or ($target -eq '.')
+
+		# The local computer is handled by running the script without -Hostname or -HostFile
+		if ($isLocal) {
+			$line = "$ScriptName`: [$target] Skipped - this is the local computer, so run the script without -Hostname or -HostFile for it."
+			Write-Host ""
+			Write-Warning "Skipping '$target' - this is the local computer, so run the script without -Hostname or -HostFile for it."
+			$resultLines += $line
+			continue
+		}
+
+		try {
+			$dcomSession = New-CimSession -ComputerName $target -SessionOption (New-CimSessionOption -Protocol Dcom) @credParam -ErrorAction Stop
+
+			$getResult = Invoke-CimMethod -CimSession $dcomSession -ClassName 'StdRegProv' -Namespace 'root/default' -MethodName 'GetDWORDValue' -Arguments $regArgs -ErrorAction Stop
+			# ReturnValue 0 means the value exists; anything else means it is not set, which is the default (enabled)
+			$currentValue = if ($getResult.ReturnValue -eq 0) { [int]$getResult.uValue } else { $null }
+
+			if ($Preview) {
+				$state = if ($currentValue -eq 1) { 'DISABLED (PreventDeviceEncryption is set to 1)' } else { 'ENABLED (PreventDeviceEncryption is 0 or not set)' }
+				$line = "$ScriptName`: [$target] Automatic device encryption is currently $state"
+				Write-Host "`n$line" -ForegroundColor Cyan
+				$resultLines += $line
+
+				try {
+					$remoteVolumes = @(Get-CimInstance -CimSession $dcomSession -Namespace $bitLockerNamespace -ClassName Win32_EncryptableVolume -ErrorAction Stop)
+					if ($driveList.Count -gt 0) { $remoteVolumes = @($remoteVolumes | Where-Object { $driveList -contains $_.DriveLetter }) }
+
+					$wouldDecrypt = @()
+					foreach ($remoteVolume in $remoteVolumes) {
+						$conversion = Invoke-CimMethod -InputObject $remoteVolume -MethodName 'GetConversionStatus' -ErrorAction Stop
+						$protection = Invoke-CimMethod -InputObject $remoteVolume -MethodName 'GetProtectionStatus' -ErrorAction Stop
+						$statusName = $conversionNames[[int]$conversion.ConversionStatus]
+						$line = "$ScriptName`: [$target] $($remoteVolume.DriveLetter)  $statusName ($($conversion.EncryptionPercentage)% encrypted)  Protection: $($protectionNames[[int]$protection.ProtectionStatus])"
+						Write-Host $line
+						$resultLines += $line
+						if ($statusName -ne 'FullyDecrypted') { $wouldDecrypt += $remoteVolume.DriveLetter }
+					}
+
+					if ($Decrypt) {
+						$line = if ($wouldDecrypt.Count -gt 0) { "$ScriptName`: [$target] With -Decrypt, these drives would be decrypted: $($wouldDecrypt -join ', ')" } else { "$ScriptName`: [$target] With -Decrypt, nothing would be decrypted." }
+						Write-Host $line
+						$resultLines += $line
+					}
+				}
+				catch {
+					$line = "$ScriptName`: [$target] Could not read drive status: $($_.Exception.Message)"
+					Write-Host ""
+					Write-Warning $line
+					$resultLines += $line
+				}
+			}
+			else {
+				if ($Enable -or $Disable) {
+					$enabling = $Enable -eq $true
+					$word = if ($enabling) { 'enabled' } else { 'disabled' }
+					$already = if ($enabling) { $currentValue -eq 0 -or $null -eq $currentValue } else { $currentValue -eq 1 }
+
+					if ($already) {
+						$line = "$ScriptName`: [$target] Automatic device encryption is already $word."
+						if (-not $NoConsoleOutput) {
+							Write-Host ""
+							Write-Warning "[$target] Automatic device encryption is already $word."
+						}
+					}
+					else {
+						# CreateKey succeeds whether or not the key already exists, so the value can always be written afterwards
+						Invoke-CimMethod -CimSession $dcomSession -ClassName 'StdRegProv' -Namespace 'root/default' -MethodName 'CreateKey' -Arguments @{ hDefKey = $hiveLocalMachine; sSubKeyName = $regArgs.sSubKeyName } -ErrorAction Stop | Out-Null
+						$newValue = if ($enabling) { [uint32]0 } else { [uint32]1 }
+						$setResult = Invoke-CimMethod -CimSession $dcomSession -ClassName 'StdRegProv' -Namespace 'root/default' -MethodName 'SetDWORDValue' -Arguments @{ hDefKey = $hiveLocalMachine; sSubKeyName = $regArgs.sSubKeyName; sValueName = $regName; uValue = $newValue } -ErrorAction Stop
+						if ($setResult.ReturnValue -ne 0) { throw "SetDWORDValue returned code $($setResult.ReturnValue)" }
+						$line = "$ScriptName`: [$target] Automatic device encryption $word successfully."
+						if (-not $NoConsoleOutput) { Write-Host "`n$line" -ForegroundColor Green }
+					}
+					$resultLines += $line
+				}
+
+				if ($Decrypt) {
+					$remoteVolumes = @(Get-CimInstance -CimSession $dcomSession -Namespace $bitLockerNamespace -ClassName Win32_EncryptableVolume -ErrorAction Stop)
+
+					foreach ($letter in $driveList) {
+						$remoteVolume = $remoteVolumes | Where-Object { $_.DriveLetter -eq $letter } | Select-Object -First 1
+						if (-not $remoteVolume) {
+							$failedCount++
+							$line = "$ScriptName`: [$target] Drive $letter was not found or is not a BitLocker-capable volume."
+							if (-not $NoConsoleOutput) {
+								Write-Host ""
+								Write-Warning $line
+							}
+							$resultLines += $line
+							continue
+						}
+
+						$conversion = Invoke-CimMethod -InputObject $remoteVolume -MethodName 'GetConversionStatus' -ErrorAction Stop
+						$statusName = $conversionNames[[int]$conversion.ConversionStatus]
+
+						if ($statusName -eq 'FullyDecrypted') {
+							$line = "$ScriptName`: [$target] Drive $letter is already fully decrypted."
+						}
+						elseif ($statusName -eq 'DecryptionInProgress') {
+							$line = "$ScriptName`: [$target] Drive $letter is already being decrypted ($($conversion.EncryptionPercentage)% still encrypted)."
+						}
+						else {
+							$decryptResult = Invoke-CimMethod -InputObject $remoteVolume -MethodName 'Decrypt' -ErrorAction Stop
+							if ($decryptResult.ReturnValue -ne 0) {
+								$failedCount++
+								$line = "$ScriptName`: [$target] Decrypt failed for drive $letter (return code $($decryptResult.ReturnValue))."
+							}
+							else {
+								$line = "$ScriptName`: [$target] Decryption of drive $letter started (use -Preview to check the progress)."
+							}
+						}
+						if (-not $NoConsoleOutput) { Write-Host $line -ForegroundColor Green }
+						$resultLines += $line
+					}
+				}
+			}
+		}
+		catch {
+			$failedCount++
+			$line = "$ScriptName`: [$target] Could not manage BitLocker device encryption: $($_.Exception.Message)"
+			if (-not $NoConsoleOutput) {
+				Write-Host ""
+				Write-Warning $line
+			}
+			$resultLines += $line
+		}
+
+		if ($dcomSession) { Remove-CimSession -CimSession $dcomSession }
+	}
+}
+
 # Change the Registry value first, so that a drive decrypted below does not get encrypted again
-if ($Enable -or $Disable) {
+if (-not $remoteMode -and ($Enable -or $Disable)) {
 	$enabling = $Enable -eq $true
 
 	if (-not $NoConsoleOutput) { Write-Host "`nChecking automatic device encryption status..." -ForegroundColor Cyan }
@@ -282,7 +486,7 @@ if ($Enable -or $Disable) {
 	}
 }
 
-if ($Decrypt) {
+if (-not $remoteMode -and $Decrypt) {
 	if (-not $bitLockerCmdAvailable) {
 		$failedCount++
 		$errorLine = "$ScriptName`: [$env:COMPUTERNAME] Get-BitLockerVolume is not available on this edition of Windows, so drives cannot be decrypted by this script."

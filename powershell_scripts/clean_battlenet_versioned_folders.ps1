@@ -207,8 +207,11 @@ else {
 		$resultLines += $summaryLine
 	}
 	else {
-		foreach ($plan in $plans) {
-			if (-not $NoConsoleOutput) { Write-Host "`nKeeping folder: $($plan.Keep.FullName)" -ForegroundColor Green }
+		if (-not $NoConsoleOutput) {
+			Write-Host ""
+			foreach ($plan in $plans) {
+				Write-Host "Keeping folder: $($plan.Keep.FullName)" -ForegroundColor Green
+			}
 		}
 
 		$proceedWithDelete = $true

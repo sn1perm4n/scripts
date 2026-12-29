@@ -81,8 +81,7 @@ if ($PSBoundParameters.ContainsKey('Backup')) {
 	}
 }
 
-# -NoConsoleOutput requires -DeleteAll and -SaveResults, since without -DeleteAll this script
-# can still block on the delete confirmation prompt with no visible context if output is suppressed
+# -NoConsoleOutput requires -DeleteAll and -SaveResults, since without -DeleteAll this script can still block on the delete confirmation prompt with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $DeleteAll -or -not $SaveResults)) {
 	Write-Host ""
 	Write-Error "$ScriptName`: -NoConsoleOutput requires -DeleteAll and -SaveResults."
@@ -114,8 +113,7 @@ if (-not (Test-Path $registryPath)) {
 	exit 1
 }
 
-# P/Invoke definition for RegQueryInfoKey, which is the Windows API function
-# required to retrieve the last write time of a registry key
+# P/Invoke definition for RegQueryInfoKey, which is the Windows API function required to retrieve the last write time of a registry key
 $regQueryInfoKeySource = @"
 using System;
 using System.Runtime.InteropServices;
@@ -414,6 +412,14 @@ foreach ($group in $duplicateGroups | Sort-Object Name) {
 	if ($SaveResults) { $FileOutputLines += "" }
 }
 
+if (-not $NoConsoleOutput) {
+	Write-Host @"
+`nNOTE: If a program is no longer visible in the System Tray that you expect to be there, or vice versa,
+re-open the affected program and manually reconfigure its System Tray visibility via
+Settings -> Personalization -> Taskbar -> Other system tray icons
+"@ -ForegroundColor Cyan
+}
+
 if (-not $NoConsoleOutput) { Write-Host "" }
 if ($Preview) {
 	$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] Preview complete. $deletedCount of $totalFlaggedCount key(s) would be deleted."
@@ -424,20 +430,12 @@ else {
 	if (-not $NoConsoleOutput) { Write-Host $summaryLine -ForegroundColor Green }
 }
 
-if (-not $NoConsoleOutput) {
-	Write-Host @"
-`nNOTE: If a program is no longer visible in the System Tray that you expect to be there, or vice versa,
-re-open the affected program and manually reconfigure its System Tray visibility via
-Settings -> Personalization -> Taskbar -> Other system tray icons
-"@ -ForegroundColor Cyan
-}
-
 if ($SaveResults) {
-	$FileOutputLines += $summaryLine
-	$FileOutputLines += ""
 	$FileOutputLines += "NOTE: If a program is no longer visible in the System Tray that you expect to be there, or vice versa,"
 	$FileOutputLines += "re-open the affected program and manually reconfigure its System Tray visibility via"
 	$FileOutputLines += "Settings -> Personalization -> Taskbar -> Other system tray icons"
+	$FileOutputLines += ""
+	$FileOutputLines += $summaryLine
 
 	while ($FileOutputLines[-1] -eq '') {
 		$FileOutputLines = @($FileOutputLines | Select-Object -First ($FileOutputLines.Count - 1))

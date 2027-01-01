@@ -197,7 +197,6 @@ try {
 									Write-Host "  Line $lineNum        : $($lineText.Trim())" -ForegroundColor Cyan
 								}
 							}
-							Write-Host ""
 						}
 					}
 				}

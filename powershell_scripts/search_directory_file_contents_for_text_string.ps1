@@ -112,7 +112,7 @@ if (-not $SearchString) {
 }
 
 try {
-	if (-not $NoConsoleOutput) { Write-Host "`nSearching for '$SearchString' in '$Path'..." -ForegroundColor Cyan }
+	if (-not $NoConsoleOutput) { Write-Host "Searching for '$SearchString' in '$Path'..." -ForegroundColor Cyan }
 
 	$getChildItemParams = @{
 		LiteralPath = $Path

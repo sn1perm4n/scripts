@@ -414,7 +414,7 @@ foreach ($group in $duplicateGroups | Sort-Object Name) {
 
 if (-not $NoConsoleOutput) {
 	Write-Host @"
-`nNOTE: If a program is no longer visible in the System Tray that you expect to be there, or vice versa,
+NOTE: If a program is no longer visible in the System Tray that you expect to be there, or vice versa,
 re-open the affected program and manually reconfigure its System Tray visibility via
 Settings -> Personalization -> Taskbar -> Other system tray icons
 "@ -ForegroundColor Cyan

@@ -202,7 +202,7 @@ try {
 				}
 
 				$fileCount = ($Results | Select-Object -ExpandProperty Path -Unique | Measure-Object).Count
-				$summaryLine = "$ScriptName`: [$env:COMPUTERNAME] $($Results.Count) match(es) found across $fileCount file(s).$unreadableNote"
+				$summaryLine = "`n$ScriptName`: [$env:COMPUTERNAME] $($Results.Count) match(es) found across $fileCount file(s).$unreadableNote"
 				if (-not $NoConsoleOutput) { Write-Host $summaryLine -ForegroundColor Green }
 			}
 			elseif ($ShowLines) {

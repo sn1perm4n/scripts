@@ -69,8 +69,7 @@ if ($SaveResults) {
 	}
 }
 
-# -NoConsoleOutput requires -Path, -SearchString, and -SaveResults, since without -Path and
-# -SearchString this script can still block on interactive prompts with no visible context if output is suppressed
+# -NoConsoleOutput requires -Path, -SearchString, and -SaveResults, since without -Path and -SearchString this script can still block on interactive prompts with no visible context if output is suppressed
 if ($NoConsoleOutput -and (-not $Path -or -not $SearchString -or -not $SaveResults)) {
 	Write-Host ""
 	Write-Error "$ScriptName`: -NoConsoleOutput requires -Path, -SearchString, and -SaveResults."
@@ -79,7 +78,7 @@ if ($NoConsoleOutput -and (-not $Path -or -not $SearchString -or -not $SaveResul
 
 # Prompt user for folder path if not specified
 if (-not $Path) {
-	$Path = Read-Host "`nEnter the full path to a folder"
+	$Path = Read-Host "Enter the full path to a folder"
 }
 
 # Validate directory exists before proceeding
@@ -336,7 +335,5 @@ catch {
 }
 
 exit 0
-
-# Read-Host # Uncomment when testing, prevents the script window from closing so you can review the output
 
 # End.

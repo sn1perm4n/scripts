@@ -78,7 +78,7 @@ if ($NoConsoleOutput -and (-not $Path -or -not $SearchString -or -not $SaveResul
 
 # Prompt user for folder path if not specified
 if (-not $Path) {
-	$Path = Read-Host "Enter the full path to a folder"
+	$Path = Read-Host "`nEnter the full path to a folder"
 }
 
 # Validate directory exists before proceeding
@@ -112,7 +112,7 @@ if (-not $SearchString) {
 }
 
 try {
-	if (-not $NoConsoleOutput) { Write-Host "Searching for '$SearchString' in '$Path'..." -ForegroundColor Cyan }
+	if (-not $NoConsoleOutput) { Write-Host "`nSearching for '$SearchString' in '$Path'..." -ForegroundColor Cyan }
 
 	$getChildItemParams = @{
 		LiteralPath = $Path
